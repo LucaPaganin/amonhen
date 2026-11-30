@@ -46,6 +46,7 @@ import type {
   PaperworkPage,
   ReceiptDetail,
   ReceiptItemsPage,
+  ReceiptProductCard,
   PaperlessHit,
   PaymentCandidatePage,
   CalendarOutcome,
@@ -282,6 +283,19 @@ export const onlineApi = {
     get<ReceiptItemsPage>(
       `/receipt-items?months=${months}&q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}&offset=${offset}`,
     ),
+  /** Una scheda prodotto: `productId` null è «Senza prodotto». */
+  receiptProduct: (productId: number | null, months: number, offset: number) =>
+    get<ReceiptProductCard>(
+      `/receipt-products?months=${months}&offset=${offset}` +
+        (productId === null ? "" : `&product_id=${productId}`),
+    ),
+  mergeProducts: (source: number, target: number) =>
+    send<{ ok: boolean; lines: number; aliases: number }>("POST", "/receipt-products/merge", {
+      source,
+      target,
+    }),
+  attachSigla: (productId: number, sigla: string) =>
+    send<{ ok: boolean; lines: number }>("POST", `/receipt-products/${productId}/sigle`, { sigla }),
   searchDocuments: (query: string) =>
     get<{ configured: boolean; items: PaperlessHit[] }>(
       `/documents/search?q=${encodeURIComponent(query)}`,

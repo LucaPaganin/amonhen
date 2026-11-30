@@ -81,5 +81,9 @@ from __future__ import annotations
 # written by hand: `POST /api/transfers/mirror`, for a movement towards an own
 # account that reports no movements of its own. 53 is the charts built by hand
 # (desiderata 5.21): `GET /api/charts`, whose buckets, series and `period.text`
-# are the whole answer, and the saved views under `/api/charts/views`.
-API_VERSION = 53
+# are the whole answer, and the saved views under `/api/charts/views`. 54 is the
+# product card (desiderata 5.20): `GET /api/receipt-products` with the purchases
+# behind the numbers and the sigle that look like duplicates, plus
+# `POST /api/receipt-products/merge` and `/sigle`, which rewrite the lines already
+# imported; a receipt row and an alias now carry `product_id`.
+API_VERSION = 54

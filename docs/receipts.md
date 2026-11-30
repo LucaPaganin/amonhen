@@ -13,6 +13,22 @@ Part of what `CLAUDE.md` says before changing code. A rule that changes changes 
 - **Paperless owns the photo; the ledger keeps its id.** `paperless_document_id` is nullable because the receipt is a fact about the shopping and the archive is a separate step; the import writes the document first and sends its id here. Nothing in the ledger reads Paperless to render a receipt.
 - **La lista dei documenti è una, e si chiama Documenti.** `GET /api/paperwork` (`services/paperwork.py`) unisce gli scontrini del ledger ai documenti di Paperless in un ordine solo, il più recente prima, e ogni riga dice di che tipo è: la riga di uno scontrino porta `receipt_id` e il movimento che l'ha pagata, quella di un documento di Paperless il `paperless_id`. Le due fonti paginano ognuna per conto suo, quindi la pagina si compone chiedendo a ciascuna le prime `offset + limit` righe (non oltre `MAX_FETCH`), unendole e tagliando: è il costo di una lista che attraversa due archivi, e su un archivio personale resta una richiesta per fonte. Senza Paperless la lista risponde lo stesso con i soli scontrini, e lo dice (`configured: false`). Le righe di uno scontrino si aprono dalla riga (`GET /api/receipts/{id}`) e sono in sola lettura.
 - **La spesa per prodotto conta il carrello, non la spesa alimentare (5.20).** `services/receipt_items.overview` legge le righe dei soli scontrini importati nella finestra, le somma in `Decimal` (gli importi sono testo al centesimo: una somma in virgola mobile sbaglia l'ultimo centesimo su centinaia di righe) e produce spesa netta, pezzi, prezzo unitario e variazione. Il prezzo unitario è `spesa / pezzi`, ed è l'unico confrontabile fra due spese; **la variazione confronta il periodo precedente della stessa lunghezza** e resta vuota quando là il prodotto non c'era — un `+100%` perché prima non lo compravi è un numero vero e una bugia. Le righe senza alias (`product_id NULL`) finiscono sotto «Senza prodotto», contate nella spesa e dichiarate a parte: sono la misura del lavoro di alias che manca, non un errore. La finestra è un numero di mesi interi fino a oggi (`months=0` è tutto) e la risposta la dichiara in chiaro in `period.text`: la schermata mostra quella frase accanto ai numeri. Con `months=0` la frase è «tutti gli scontrini importati, fino al …»: la data interna del «tutto» è il 1970, e stamparla direbbe che sono stati letti cinquant'anni di scontrini che non esistono.
+- **La scheda di un prodotto legge la stessa finestra e la stessa aritmetica della riga (5.20).**
+  `services/receipt_items.product_card` chiama `_readings` e `_payload` come la lista, quindi non può
+  dire un numero diverso da quello da cui si è aperta; in più restituisce `purchases` (data, negozio,
+  `raw_description` come la stampa il foglio, pezzi, prezzo al pezzo, riga netta degli sconti),
+  paginati, e `similar`. La riga e l'alias portano `product_id` — è la chiave con cui si apre la
+  scheda, e `None` è «Senza prodotto». `GET /api/receipt-products?product_id=&months=&offset=`;
+  `product_id` assente significa le righe che nessun alias spiega.
+- **I doppioni si sospettano, non si uniscono.** `core.receipts.canonical_sigla` riduce una sigla a
+  minuscole, spazi singoli, niente punteggiatura e i confondibili uguali (0/O, 1/l/I, 2/Z, 5/S, 8/B);
+  `sigla_similarity` è `SequenceMatcher` sulla forma canonica e la soglia è `SIMILAR_SIGLA = 0.82`.
+  La chiave dell'alias **resta** il testo trim+maiuscole/minuscole esatto: la forma canonica serve
+  solo a proporre. Due azioni, entrambe a mano: `POST /api/receipt-products/merge` (sposta alias
+  **e** `receipt_item.product_id`, poi cancella il prodotto vuoto) e
+  `POST /api/receipt-products/{id}/sigle` (scrive l'alias e ripunta le righe con quella sigla). Il
+  secondo chiude un difetto vero: `receipt_item.product_id` si scrive all'import, quindi senza il
+  ripuntamento un alias creato dopo lasciava lo storico su «Senza prodotto».
 - **Il prezzo di un prodotto si disegna, e i mesi che mancano non sono zeri.** Ogni riga porta
   `months` (spesa, pezzi, prezzo unitario per mese) con i soli mesi in cui il prodotto è stato
   comprato: `ProductPriceChart` in `web/src/components/Charts.tsx` la disegna con assi e tooltip, e

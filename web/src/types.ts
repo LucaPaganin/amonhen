@@ -486,6 +486,8 @@ export interface ReceiptItemMonth {
 
 /** One product in the receipts, and where its price is going (desiderata 5.20). */
 export interface ReceiptItemRow {
+  /** The key its card opens with: null on a line no alias explains yet. */
+  product_id: number | null;
   /** Null on a line no alias explains yet: the money is counted, the name is not there. */
   product: string | null;
   category: string | null;
@@ -502,6 +504,56 @@ export interface ReceiptItemRow {
   /** How the unit price moved against the previous window of the same length, in percent. */
   change: string | null;
   months: ReceiptItemMonth[];
+}
+
+/** One purchase of a product: the line as the paper printed it. */
+export interface ReceiptPurchase {
+  date: string;
+  store: string;
+  sigla: string;
+  quantity: string;
+  unit_price: string | null;
+  /** The line net of the discounts printed under it. */
+  net: string;
+}
+
+/** A sigla that looks like this product without being it yet: shown, never united. */
+export interface SimilarSigla {
+  /** `product`: another product to merge into this one. `sigla`: a line to attribute. */
+  kind: "product" | "sigla";
+  product_id: number | null;
+  name: string | null;
+  category: string | null;
+  sigla: string;
+  /** How alike they read, as a whole percentage. */
+  score: string;
+  purchases?: number;
+  spent?: string;
+}
+
+/** Desiderata 5.20: one product's card — the numbers, the months, the receipts. */
+export interface ReceiptProductCard {
+  product: { id: number | null; name: string | null; category: string | null };
+  period: { months: number; from: string; to: string; text: string };
+  previous: { from: string; to: string };
+  summary: {
+    spent: string;
+    saved: string;
+    pieces: string;
+    purchases: number;
+    receipts: number;
+    shops: string[];
+  };
+  unit_price: string | null;
+  last_unit_price: string | null;
+  last_seen: string | null;
+  change: string | null;
+  months: ReceiptItemMonth[];
+  similar: SimilarSigla[];
+  total: number;
+  limit: number;
+  offset: number;
+  purchases: ReceiptPurchase[];
 }
 
 export interface ReceiptItemsPage {

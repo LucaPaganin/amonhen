@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../api";
-import { ProductPriceChart } from "../components/Charts";
+import { ProductSheet } from "../components/ProductSheet";
 import { formatAmount, formatDateWithYear } from "../format";
 import type { Category, ReceiptItemRow, ReceiptItemsPage } from "../types";
 
@@ -21,7 +21,11 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
   const [category, setCategory] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [openProduct, setOpenProduct] = useState<string | null>(null);
+  // La scheda aperta: null è chiusa, e `undefined` dentro la scheda è «Senza prodotto».
+  const [sheet, setSheet] = useState<{ open: boolean; productId: number | null }>({
+    open: false,
+    productId: null,
+  });
 
   useEffect(() => {
     api
@@ -162,36 +166,13 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
                     </div>
                     <div className="invoices__links">
                       <Sparkline row={row} />
-                      {row.months.length > 1 ? (
-                        <button type="button" className="button button--ghost"
-                          onClick={() => setOpenProduct(openProduct === key ? null : key)}>
-                          {openProduct === key ? "Nascondi i mesi" : "Vedi i mesi"}
-                        </button>
-                      ) : null}
-                      {openProduct === key ? (
-                        <>
-                          <ProductPriceChart months={row.months} />
-                          {row.months.length > 1 ? (
-                            <p className="chart-note">
-                              Prezzo unitario (spesa ÷ pezzi) mese per mese. I mesi in cui il
-                              prodotto non è stato comprato non ci sono: non sono un prezzo a zero.
-                            </p>
-                          ) : null}
-                          <ul className="trash-list">
-                            {row.months.map((month) => (
-                              <li key={month.month} className="services__payment">
-                                <span>{italianMonth(month.month)}</span>
-                                <span>
-                                  {formatAmount(month.spent)} · {month.pieces} pz
-                                  {month.unit_price === null
-                                    ? ""
-                                    : ` · ${formatAmount(month.unit_price)}/pz`}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        </>
-                      ) : null}
+                      <button
+                        type="button"
+                        className="button button--ghost"
+                        onClick={() => setSheet({ open: true, productId: row.product_id })}
+                      >
+                        Scheda
+                      </button>
                     </div>
                   </li>
                 );
@@ -206,6 +187,14 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
           ) : null}
         </section>
       ) : null}
+
+      <ProductSheet
+        open={sheet.open}
+        productId={sheet.productId}
+        months={months}
+        onClose={() => setSheet({ open: false, productId: sheet.productId })}
+        onChanged={() => void load(months, query, category)}
+      />
     </section>
   );
 }
@@ -229,14 +218,6 @@ function Sparkline({ row }: { row: ReceiptItemRow }) {
       <polyline points={points} />
     </svg>
   );
-}
-
-/** A stored `YYYY-MM` the way a month is said: «nov 2026». */
-function italianMonth(month: string): string {
-  const [year, number] = month.split("-");
-  const names = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
-  const index = Number(number) - 1;
-  return names[index] === undefined ? month : `${names[index]} ${year}`;
 }
 
 /** A stored `YYYY-MM-DD` as a date in a sentence. */

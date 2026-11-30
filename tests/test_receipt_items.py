@@ -159,3 +159,150 @@ def test_the_list_walks_a_page_at_a_time(api):
         "Olio extravergine Dante", "Latte parzialmente scremato",
     ]
     assert [row["product"] for row in second["items"]] == ["Pasta sfoglia", None]
+
+
+# -- la scheda di un prodotto (desiderata 5.20) -------------------------------------------
+#
+# La scheda risponde a «fammi vedere questo articolo»: gli stessi numeri della riga, i
+# mesi, e gli scontrini in cui è stato comprato con la sigla come la stampa il foglio.
+
+
+def latte_id(api) -> int:
+    """L'id del prodotto, che è la chiave con cui la riga apre la sua scheda."""
+    page = api.get("/api/receipt-items").json()
+    return next(row["product_id"] for row in page["items"]
+                if row["product"] == "Latte parzialmente scremato")
+
+
+def test_a_row_carries_the_key_of_its_own_card(api):
+    page = api.get("/api/receipt-items").json()
+    by_name = {row["product"]: row["product_id"] for row in page["items"]}
+    assert isinstance(by_name["Latte parzialmente scremato"], int)
+    # «Senza prodotto» non ha un id: è la chiave None, e la scheda sa leggerla.
+    assert by_name[None] is None
+
+
+def test_the_card_shows_the_purchases_behind_the_numbers(api):
+    card = api.get("/api/receipt-products", params={"product_id": latte_id(api)}).json()
+
+    assert card["product"]["name"] == "Latte parzialmente scremato"
+    assert card["summary"]["spent"] == "3.20"
+    assert [row["date"] for row in card["purchases"]] == [
+        "2026-11-29", "2026-10-15", "2026-09-20",
+    ]
+    assert {row["sigla"] for row in card["purchases"]} == {"LATTE PS 1L"}
+    assert [row["net"] for row in card["purchases"]] == ["1.15", "1.05", "1.00"]
+    assert card["purchases"][0]["store"] == "IPERCOOP IL GABBIANO"
+    # Il prezzo unitario è spesa divisa pezzi, mese per mese: la stessa serie della riga.
+    assert [(month["month"], month["unit_price"]) for month in card["months"]] == [
+        ("2026-09", "1.00"), ("2026-10", "1.05"), ("2026-11", "1.15"),
+    ]
+
+
+def test_the_card_walks_its_purchases_a_page_at_a_time(api):
+    card = api.get(
+        "/api/receipt-products", params={"product_id": latte_id(api), "limit": 2}
+    ).json()
+    assert card["total"] == 3
+    assert len(card["purchases"]) == 2
+    rest = api.get(
+        "/api/receipt-products", params={"product_id": latte_id(api), "limit": 2, "offset": 2}
+    ).json()
+    assert [row["date"] for row in rest["purchases"]] == ["2026-09-20"]
+
+
+def test_the_card_of_a_product_nothing_was_bought_of_still_opens(api):
+    written = api.post("/api/product-aliases", json={
+        "raw_description": "BURRO NOVITA", "product": "Burro", "category": "Alimentari",
+    })
+    assert written.status_code == 201
+    product_id = next(
+        row["product_id"] for row in api.get("/api/product-aliases").json()["aliases"]
+        if row["product"] == "Burro"
+    )
+
+    card = api.get("/api/receipt-products", params={"product_id": product_id}).json()
+
+    assert card["summary"]["spent"] == "0.00"
+    assert card["purchases"] == []
+    assert card["product"]["name"] == "Burro"
+
+    missing = api.get("/api/receipt-products", params={"product_id": 9999})
+    assert missing.status_code == 404
+
+
+def test_the_search_finds_a_product_by_the_sigla_printed_on_the_paper(api):
+    """Chi ricorda «SHOP BIO» non deve sapere che l'abbiamo chiamato «Senza prodotto»."""
+    found = rows(api, q="shop bio")
+    assert [(row["product"], row["spent"]) for row in found] == [(None, "0.15")]
+
+
+def test_two_sigle_that_look_alike_are_a_suspect_and_never_a_merge(api):
+    receipt(api, store="Conad City", day="2026-11-28", items=[line("LATTE PS IL", 1.20)])
+
+    card = api.get("/api/receipt-products", params={"product_id": latte_id(api)}).json()
+
+    suspect = next(item for item in card["similar"] if item["sigla"] == "LATTE PS IL")
+    assert suspect["kind"] == "sigla"
+    assert int(suspect["score"]) >= 82
+    # Sospetto e basta: il latte vale ancora i suoi soldi, non quelli dell'altra sigla.
+    assert card["summary"]["spent"] == "3.20"
+    assert api.get("/api/receipt-items").json()["summary"]["unmapped_lines_spent"] == "1.35"
+
+
+def test_an_orphan_sigla_points_at_the_product_it_belongs_to(api):
+    """Dalla scheda di «Senza prodotto» il sospetto è il prodotto che aspetta la riga."""
+    receipt(api, store="Conad City", day="2026-11-26", items=[line("LATTE PS IL", 1.20)])
+
+    card = api.get("/api/receipt-products").json()
+
+    assert card["product"]["id"] is None
+    suspect = next(item for item in card["similar"] if item["sigla"] == "LATTE PS IL")
+    assert suspect["kind"] == "product"
+    assert suspect["name"] == "Latte parzialmente scremato"
+    assert suspect["spent"] == "1.20"
+
+
+def test_attributing_a_sigla_rewrites_the_lines_already_imported(api):
+    """Il difetto che questo chiude: l'alias nuovo non ripuntava le righe già dentro."""
+    latte = latte_id(api)
+    alias = api.get("/api/product-aliases").json()["aliases"]
+    assert all(row["raw_description"] != "SHOP BIO COOP 35X65" for row in alias)
+
+    answer = api.post(
+        f"/api/receipt-products/{latte}/sigle", json={"sigla": "SHOP BIO COOP 35X65"}
+    )
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["lines"] == 1
+    card = api.get("/api/receipt-products", params={"product_id": latte}).json()
+    assert card["summary"]["spent"] == "3.35"
+    assert api.get("/api/receipt-items").json()["summary"]["unmapped_lines_spent"] == "0.00"
+
+
+def test_merging_two_products_moves_the_lines_and_the_sigle(api):
+    written = api.post("/api/product-aliases", json={
+        "raw_description": "LATTE PS 1 L", "product": "Latte PS 1 L", "category": "Alimentari",
+    })
+    assert written.status_code == 201
+    receipt(api, store="Conad City", day="2026-11-27", items=[line("LATTE PS 1 L", 1.30)])
+    clone = api.get("/api/receipt-items", params={"q": "latte ps 1 l"}).json()["items"][0]
+    assert clone["spent"] == "1.30"
+
+    merged = api.post(
+        "/api/receipt-products/merge",
+        json={"source": clone["product_id"], "target": latte_id(api)},
+    )
+
+    assert merged.status_code == 200, merged.text
+    assert merged.json()["lines"] == 1
+    assert [row["product_id"] for row in rows(api) if row["product"] == "Latte PS 1 L"] == []
+    card = api.get("/api/receipt-products", params={"product_id": latte_id(api)}).json()
+    assert card["summary"]["spent"] == "4.50"
+    assert {row["sigla"] for row in card["purchases"]} == {"LATTE PS 1L", "LATTE PS 1 L"}
+
+
+def test_a_product_is_not_merged_into_itself(api):
+    latte = latte_id(api)
+    answer = api.post("/api/receipt-products/merge", json={"source": latte, "target": latte})
+    assert answer.status_code == 422

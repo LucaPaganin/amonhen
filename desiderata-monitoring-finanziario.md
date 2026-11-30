@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.62 — novembre 2026
+Versione 1.63 — novembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -132,6 +132,10 @@ gesto chiedeva il nome di un conto che esisteva già e una regola per il resto.
 1.61 · i grafici su misura (sezione 5.21): metrica, lente, granularità, periodo e filtri scelti a mano,
 disegnati come linea, barre o area, e salvati come viste. La lente si riapre e ricalcola le cifre di
 oggi; le serie sono al massimo otto e il resto è *Altre*.
+1.63 · la scheda di un prodotto (sezione 5.20): gli stessi numeri della riga, il grafico, e gli
+scontrini dietro la cifra con la sigla come la stampa il foglio; la ricerca guarda anche la sigla. E
+i sospetti doppioni — sigle che si leggono quasi uguale — con due azioni a mano: unire due prodotti
+o attribuire una sigla, entrambe ripuntando anche le righe già importate.
 1.62 · il prezzo di un prodotto si guarda, non solo si legge (sezione 5.20): aprendo la riga in
 **Spesa per prodotto** la serie dei mesi diventa un grafico con gli assi e il puntatore. I mesi senza
 quel prodotto restano fuori, e la schermata lo dice. La finestra scelta come *Tutto* non si annuncia
@@ -556,7 +560,11 @@ Lo scontrino dice anche *cosa* è stato comprato, e molti scontrini dicono come 
 
 **La lista si cerca e si pagina.** L'ordine è per spesa del periodo, dal più pesante; la ricerca guarda il nome del prodotto e il filtro la categoria che l'alias gli ha dato (sezione 5.19). Ogni riga porta la serie dei mesi con spesa, pezzi e prezzo unitario, e la forma del prezzo si vede come una linea accanto ai numeri. La riga si apre su due cose: i mesi uno per uno, e il prezzo in un grafico con gli assi, dove il puntatore dice prezzo unitario, pezzi e spesa di quel mese. I mesi in cui il prodotto non è stato comprato non ci sono, e la schermata lo dice: un mese senza scontrino non è un prezzo a zero, e una linea che lo fingesse sarebbe una bugia con l'aria di un dato.
 
-*Fatto quando*: con almeno due mesi di scontrini, un prodotto comprato più volte mostra la sua serie, il prezzo unitario dell'ultima volta e la variazione contro il periodo prima; cercando «latte» resta il latte solo, e nessuna cifra compare senza che la pagina dica da che giorno a che giorno l'ha letta.
+**La scheda di un prodotto mostra gli scontrini dietro i numeri.** La riga della lista dà gli aggregati; aprendo *Scheda* si vede il prodotto solo: gli stessi numeri — la stessa aritmetica, non un secondo conto — il grafico del prezzo mese per mese, e l'elenco degli acquisti con la data, il negozio, la **sigla come la stampa il foglio**, i pezzi, il prezzo al pezzo e la riga al netto degli sconti. Gli acquisti si paginano: non sono un muro di testo. La ricerca della lista guarda anche la sigla stampata, perché chi ricorda «BUC.TON» non deve sapere che quel prodotto l'abbiamo chiamato «Bucatini tonno/carciofi».
+
+**I doppioni si sospettano, non si uniscono.** Due sigle che si leggono quasi uguale — punteggiatura, spazi doppi e i caratteri che lo stampo confonde (0/O, 1/l/I, 2/Z, 5/S, 8/B) — sono lo stesso articolo entrato due volte: capita con l'OCR incerto e con i fogli di negozi diversi. La scheda elenca i sospetti, con quanto si somigliano in percentuale, e distingue due casi: un **altro prodotto** da unire a questo, e una **sigla senza alias** da attribuire a questo prodotto. L'unione la decide una persona: due formati o due gusti si somigliano, e unirli in automatico sarebbe un danno silenzioso. L'azione però è completa — unire due prodotti sposta le loro sigle **e le righe già importate**, e attribuire una sigla ripunta le righe che la portano — perché `receipt_item.product_id` si scrive all'import e sistemare il solo alias lascerebbe lo storico diviso: era il difetto per cui correggere una lettura sbagliata non serviva a niente.
+
+*Fatto quando*: con almeno due mesi di scontrini, un prodotto comprato più volte mostra la sua serie, il prezzo unitario dell'ultima volta e la variazione contro il periodo prima; cercando «latte» resta il latte solo, e nessuna cifra compare senza che la pagina dica da che giorno a che giorno l'ha letta. Aprendo la scheda si vedono gli scontrini che compongono la cifra; una sigla letta male compare fra i sospetti, e attribuirla o unire due prodotti cambia i numeri **e** lo storico, non solo l'etichetta.
 
 ### 5.21 Grafici su misura *(costruita)*
 

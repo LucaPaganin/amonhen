@@ -52,12 +52,93 @@ class ReceiptsMixin:
     def product_aliases(self) -> list[sqlite3.Row]:
         """Every sigla the ledger already reads, with the product and its category."""
         return self.conn.execute(
-            """SELECT a.raw_description, p.name AS product, c.name AS category, a.created_at
+            """SELECT a.raw_description, a.product_id, p.name AS product,
+                      c.name AS category, a.created_at
                FROM product_alias a
                JOIN product p ON p.id = a.product_id
                LEFT JOIN accounts c ON c.id = p.category_id
                ORDER BY a.key"""
         ).fetchall()
+
+    def product_name(self, product_id: int) -> sqlite3.Row | None:
+        """What a product is called and which category its lines belong to."""
+        return self.conn.execute(
+            """SELECT p.id, p.name, c.name AS category
+               FROM product p LEFT JOIN accounts c ON c.id = p.category_id
+               WHERE p.id = ?""",
+            (product_id,),
+        ).fetchone()
+
+    def product_purchases(
+        self, *, product_id: int | None, start: str, end: str
+    ) -> list[sqlite3.Row]:
+        """The lines one product was bought on, newest first, with the paper's own sigla.
+
+        `product_id=None` is «Senza prodotto»: the lines no alias explains yet. The
+        discount is summed from the rows printed under the line, as one number, so a
+        join cannot multiply the line and the net is the money actually paid.
+        """
+        return self.conn.execute(
+            """SELECT i.id, i.raw_description, i.quantity, i.unit_price, i.line_total,
+                      COALESCE((SELECT SUM(d.amount) FROM receipt_discount d
+                                WHERE d.item_id = i.id), '0.00') AS discount,
+                      r.id AS receipt_id, r.store_name, r.purchased_at
+               FROM receipt_item i
+               JOIN receipt r ON r.id = i.receipt_id
+               WHERE i.product_id IS ? AND r.purchased_at >= ? AND r.purchased_at <= ?
+               ORDER BY r.purchased_at DESC, r.id DESC, i.line_no""",
+            (product_id, start, end),
+        ).fetchall()
+
+    def merge_products(self, source_id: int, target_id: int) -> dict:
+        """Due prodotti in uno: le sigle e le righe passano al prodotto che resta.
+
+        Unire è l'unica correzione che ripulisce anche lo storico: `receipt_item`
+        porta `product_id` dalla data dell'import, e sistemare il solo alias
+        lascerebbe le righe dov'erano — sul prodotto sbagliato o su «Senza prodotto».
+        """
+        if source_id == target_id:
+            raise ValueError("un prodotto non si unisce a se stesso")
+        for product_id in (source_id, target_id):
+            if self.product_name(product_id) is None:
+                raise KeyError(f"prodotto {product_id} inesistente")
+        with self.conn:
+            aliases = self.conn.execute(
+                "UPDATE product_alias SET product_id = ? WHERE product_id = ?",
+                (target_id, source_id),
+            ).rowcount
+            lines = self.conn.execute(
+                "UPDATE receipt_item SET product_id = ? WHERE product_id = ?",
+                (target_id, source_id),
+            ).rowcount
+            self.conn.execute("DELETE FROM product WHERE id = ?", (source_id,))
+        return {"aliases": aliases, "lines": lines}
+
+    def attach_sigla(self, *, product_id: int, raw_description: str, created_at: str) -> int:
+        """Una sigla diventa questo prodotto, e le righe già importate la seguono.
+
+        Il difetto che questo chiude: l'alias si scrive all'import, quindi un alias
+        creato dopo non riscriveva niente e lo storico restava dov'era. Qui le righe
+        con quella sigla vengono ripuntate nello stesso colpo.
+        """
+        if self.product_name(product_id) is None:
+            raise KeyError(f"prodotto {product_id} inesistente")
+        raw = raw_description.strip()
+        if not raw:
+            raise ValueError("una sigla vuota non è una sigla")
+        key = _alias_key(raw)
+        with self.conn:
+            self.conn.execute(
+                """INSERT INTO product_alias (key, raw_description, product_id, created_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT (key) DO UPDATE SET raw_description = excluded.raw_description,
+                                                   product_id = excluded.product_id""",
+                (key, raw, product_id, created_at),
+            )
+            return self.conn.execute(
+                "UPDATE receipt_item SET product_id = ? WHERE lower(trim(raw_description)) = ?",
+                (product_id, key),
+            ).rowcount
 
     def product_alias(self, raw_description: str) -> sqlite3.Row | None:
         """The product one printed description reads as, if the ledger already knows it."""

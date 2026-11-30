@@ -15,7 +15,12 @@ from decimal import Decimal
 from fastapi import APIRouter, HTTPException, Query
 
 from amonhen.api.context import AppContext
-from amonhen.api.schemas import ProductAliasRequest, ReceiptRequest
+from amonhen.api.schemas import (
+    ProductAliasRequest,
+    ProductMergeRequest,
+    ProductSiglaRequest,
+    ReceiptRequest,
+)
 from amonhen.core.receipts import (
     MATCH_AFTER_DAYS,
     MATCH_BEFORE_DAYS,
@@ -35,6 +40,18 @@ from amonhen.models import (
 )
 
 
+def _product_payload(ledger: Ledger, product_id: int | None) -> dict:
+    """A product as the screen names it, or nothing when there is no such product."""
+    if product_id is None:
+        return {"id": None, "name": None, "category": None}
+    row = ledger.product_name(product_id)
+    return {
+        "id": product_id,
+        "name": row["name"] if row else None,
+        "category": row["category"] if row else None,
+    }
+
+
 def build(ctx: AppContext) -> APIRouter:
     router = APIRouter()
     ledger_scope = ctx.ledger_scope
@@ -47,6 +64,8 @@ def build(ctx: AppContext) -> APIRouter:
                 "aliases": [
                     {
                         "raw_description": row["raw_description"],
+                        # L'id del prodotto: è la chiave con cui si apre la sua scheda.
+                        "product_id": row["product_id"],
                         "product": row["product"],
                         "category": row["category"],
                         "created_at": row["created_at"],
@@ -128,6 +147,59 @@ def build(ctx: AppContext) -> APIRouter:
                 ledger, ctx.clock.today(), months=months, query=q, category=category,
                 limit=limit, offset=offset,
             )
+
+    @router.get("/api/receipt-products")
+    def receipt_product(
+        product_id: int | None = None,
+        months: int = Query(12, ge=0, le=120),
+        limit: int = Query(20, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+    ) -> dict:
+        """Un prodotto solo: i numeri della riga, i mesi, e gli scontrini in cui è stato comprato.
+
+        `product_id` assente è «Senza prodotto»: le righe che nessun alias spiega
+        ancora. La scheda legge la stessa finestra della lista, e la dichiara.
+        """
+        with ledger_scope() as ledger:
+            try:
+                return items_service.product_card(
+                    ledger, product_id=product_id, today=ctx.clock.today(),
+                    months=months, limit=limit, offset=offset,
+                )
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @router.post("/api/receipt-products/merge")
+    def merge_products(body: ProductMergeRequest) -> dict:
+        """Due prodotti in uno, righe già importate comprese.
+
+        È la correzione che serve quando la stessa cosa è entrata con due sigle:
+        senza ripuntare le righe, unire gli alias lascerebbe lo storico diviso.
+        """
+        with ledger_scope() as ledger:
+            try:
+                moved = ledger.merge_products(body.source, body.target)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            return {"ok": True, **moved, "product": _product_payload(ledger, body.target)}
+
+    @router.post("/api/receipt-products/{product_id}/sigle")
+    def attach_sigla(product_id: int, body: ProductSiglaRequest) -> dict:
+        """Una sigla stampata diventa questo prodotto, e le sue righe la seguono."""
+        with ledger_scope() as ledger:
+            try:
+                lines = ledger.attach_sigla(
+                    product_id=product_id,
+                    raw_description=body.sigla,
+                    created_at=ctx.clock.now().isoformat(timespec="seconds"),
+                )
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            return {"ok": True, "lines": lines, "product": _product_payload(ledger, product_id)}
 
     @router.get("/api/receipts/{receipt_id}")
     def read_receipt(receipt_id: int) -> dict:

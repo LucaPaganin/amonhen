@@ -39,6 +39,19 @@ class TransferMirrorRequest(BaseModel):
     account: str
 
 
+class ProductMergeRequest(BaseModel):
+    """Two products that are the same thing: `source` disappears into `target`."""
+
+    source: int
+    target: int
+
+
+class ProductSiglaRequest(BaseModel):
+    """A printed sigla to attribute to a product, historical lines included."""
+
+    sigla: str
+
+
 class ChartViewRequest(BaseModel):
     """A saved chart: a name and the lens that produced it."""
 

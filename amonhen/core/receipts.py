@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import ROUND_HALF_UP, Decimal
+from difflib import SequenceMatcher
 
 # How far from the receipt's day its payment may sit. A card payment lands on
 # the day or the one after; a delayed one a little later. Wider than this and
@@ -24,6 +25,38 @@ MATCH_AFTER_DAYS = 2
 TOLERANCE = Decimal("0.01")
 
 CENT = Decimal("0.01")
+
+
+# Due sigle «simili» non sono lo stesso prodotto: sono un sospetto da mostrare a una
+# persona. La soglia è alta apposta — due formati o due gusti si somigliano, e
+# unirli in automatico sarebbe un danno silenzioso.
+SIMILAR_SIGLA = 0.82
+
+# Un carattere che lo stampo e l'occhio confondono: 0/O, 1/l/I, 2/Z, 5/S, 8/B.
+_CONFUSABLES = str.maketrans({"0": "o", "1": "l", "2": "z", "5": "s", "8": "b"})
+
+
+def canonical_sigla(sigla: str) -> str:
+    """La sigla ridotta a ciò che l'occhio confronta: niente punteggiatura, spazi singoli.
+
+    Non è la chiave dell'alias — quella resta il testo trimmato e in minuscolo, e due
+    sigle con la stessa forma canonica restano due alias — è l'indice con cui si
+    cercano i sospetti di doppione.
+    """
+    plain = "".join(char if char.isalnum() or char.isspace() else " " for char in sigla.lower())
+    return " ".join(plain.split()).translate(_CONFUSABLES)
+
+
+def sigla_similarity(left: str, right: str) -> float:
+    """Quanto due sigle si somigliano, da 0 a 1, sulla forma canonica."""
+    return SequenceMatcher(None, canonical_sigla(left), canonical_sigla(right)).ratio()
+
+
+def looks_like_the_same(left: str, right: str) -> bool:
+    """Se una sigla è un sospetto doppione dell'altra: simile, e non banale."""
+    if min(len(canonical_sigla(left)), len(canonical_sigla(right))) < 3:
+        return False
+    return sigla_similarity(left, right) >= SIMILAR_SIGLA
 
 
 def window_text() -> str:

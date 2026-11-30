@@ -195,6 +195,20 @@ def test_a_movement_already_linked_to_a_receipt_is_not_a_candidate_again(api):
 # -- the sigle ---------------------------------------------------------------------
 
 
+def test_two_sigle_are_compared_without_punctuation_or_confusables():
+    """La forma canonica serve a sospettare un doppione, non a unire: è solo un indice."""
+    from amonhen.core.receipts import canonical_sigla, looks_like_the_same
+
+    assert canonical_sigla("DES.CRE.COCO.S.SAL.") == canonical_sigla("DES CRE COCO S SAL")
+    assert canonical_sigla("BUC.TON/CAR GS CCOP") == "buc ton car gs ccop"
+    # 0 e O, 1 e l: lo stampo li confonde, e l'occhio anche.
+    assert canonical_sigla("YOGURT 0%") == canonical_sigla("YOGURT O%")
+    assert looks_like_the_same("LATTE PS 1L", "LATTE PS IL")
+    assert not looks_like_the_same("LATTE PS 1L", "LATTE INTERO")
+    # Troppo corta per dire qualcosa: non è un sospetto.
+    assert not looks_like_the_same("1L", "IL")
+
+
 def test_an_alias_is_written_and_read_back(api):
     written = api.post(
         "/api/product-aliases",
@@ -203,9 +217,11 @@ def test_an_alias_is_written_and_read_back(api):
     assert written.status_code == 201
     aliases = api.get("/api/product-aliases").json()["aliases"]
     assert aliases == [
-        {
-            "raw_description": "LATTE PS 1L",
-            "product": "Latte parzialmente scremato",
+            {
+                "raw_description": "LATTE PS 1L",
+                # L'id del prodotto: è la chiave con cui la riga apre la sua scheda.
+                "product_id": aliases[0]["product_id"],
+                "product": "Latte parzialmente scremato",
             "category": "Alimentari",
             "created_at": aliases[0]["created_at"],
         }
