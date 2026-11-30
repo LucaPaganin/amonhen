@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../api";
+import { ProductPriceChart } from "../components/Charts";
 import { formatAmount, formatDateWithYear } from "../format";
 import type { Category, ReceiptItemRow, ReceiptItemsPage } from "../types";
 
@@ -166,17 +167,28 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
                         </button>
                       ) : null}
                       {openProduct === key ? (
-                        <ul className="trash-list">
-                          {row.months.map((month) => (
-                            <li key={month.month} className="services__payment">
-                              <span>{italianMonth(month.month)}</span>
-                              <span>
-                                {formatAmount(month.spent)} · {month.pieces} pz
-                                {month.unit_price === null ? "" : ` · ${formatAmount(month.unit_price)}/pz`}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
+                        <>
+                          <ProductPriceChart months={row.months} />
+                          {row.months.length > 1 ? (
+                            <p className="chart-note">
+                              Prezzo unitario (spesa ÷ pezzi) mese per mese. I mesi in cui il
+                              prodotto non è stato comprato non ci sono: non sono un prezzo a zero.
+                            </p>
+                          ) : null}
+                          <ul className="trash-list">
+                            {row.months.map((month) => (
+                              <li key={month.month} className="services__payment">
+                                <span>{italianMonth(month.month)}</span>
+                                <span>
+                                  {formatAmount(month.spent)} · {month.pieces} pz
+                                  {month.unit_price === null
+                                    ? ""
+                                    : ` · ${formatAmount(month.unit_price)}/pz`}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
                       ) : null}
                     </div>
                   </li>

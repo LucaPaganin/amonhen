@@ -4516,3 +4516,9 @@ button.txn:active {
   color: var(--muted);
   font-size: var(--text-sm);
 }
+
+/* Il prezzo di un prodotto, mese per mese: la sparkline della riga, in grande. */
+.chart--product {
+  height: 168px;
+  margin: 8px 0 4px;
+}

@@ -33,6 +33,7 @@ import type {
   ChartPayload,
   MonthlyFlow,
   NetWorthPoint,
+  ReceiptItemMonth,
   SeriesStatistics,
 } from "../types";
 
@@ -622,6 +623,53 @@ export function CustomChart({ payload, kind }: { payload: ChartPayload; kind: Cu
             ))}
           </LineChart>
         )}
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/**
+ * Desiderata 5.20: the price of one product, month by month, with axes.
+ *
+ * The row's sparkline gives the shape; this gives the numbers. The months are
+ * only the ones the product was bought in — a month with no receipt is not a
+ * price of zero — so the line steps over the gaps and the note beside it says so.
+ */
+export function ProductPriceChart({ months }: { months: ReceiptItemMonth[] }) {
+  const data = months.map((month) => ({
+    month: month.month,
+    label: shortMonth(month.month),
+    Prezzo: month.unit_price === null ? null : toAmount(month.unit_price),
+    pezzi: Number(month.pieces),
+    spesa: formatAmount(month.spent),
+  }));
+  const first = data.find((row) => row.Prezzo !== null);
+  if (!first || data.filter((row) => row.Prezzo !== null).length < 2) return null;
+
+  return (
+    <div className="chart chart--product">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+          <XAxis dataKey="label" {...AXIS} interval="preserveStartEnd" />
+          <YAxis {...AXIS} tickFormatter={compact} width={54} domain={["auto", "auto"]} />
+          <Tooltip
+            contentStyle={TOOLTIP}
+            itemStyle={{ color: "var(--text)" }}
+            cursor={{ stroke: "var(--fill-3)" }}
+            formatter={(value: unknown, name?: unknown) =>
+              name === "Prezzo" ? `${money(value)}/pz` : money(value)
+            }
+            labelFormatter={(_label, rows) => labelFrom(rows, "month")}
+          />
+          <Line
+            type="monotone"
+            dataKey="Prezzo"
+            stroke="var(--accent)"
+            strokeWidth={2}
+            dot={{ r: 3, fill: "var(--accent)", strokeWidth: 0 }}
+            isAnimationActive={false}
+          />
+        </LineChart>
       </ResponsiveContainer>
     </div>
   );

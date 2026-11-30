@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.61 — novembre 2026
+Versione 1.62 — novembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -132,6 +132,9 @@ gesto chiedeva il nome di un conto che esisteva già e una regola per il resto.
 1.61 · i grafici su misura (sezione 5.21): metrica, lente, granularità, periodo e filtri scelti a mano,
 disegnati come linea, barre o area, e salvati come viste. La lente si riapre e ricalcola le cifre di
 oggi; le serie sono al massimo otto e il resto è *Altre*.
+1.62 · il prezzo di un prodotto si guarda, non solo si legge (sezione 5.20): aprendo la riga in
+**Spesa per prodotto** la serie dei mesi diventa un grafico con gli assi e il puntatore. I mesi senza
+quel prodotto restano fuori, e la schermata lo dice.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -550,7 +553,7 @@ Lo scontrino dice anche *cosa* è stato comprato, e molti scontrini dicono come 
 
 **Quello che si vede è il carrello, non tutta la spesa.** La sezione legge solo le righe degli scontrini importati: la spesa alimentare dei movimenti comprende anche i negozi dove lo scontrino non si prende, quindi questa cifra è una parte della spesa, e la pagina lo dice. La riga di chiusura dà la spesa del periodo, gli sconti, i prodotti, gli scontrini letti e quanto pesano le righe senza alias — che restano contate e raggruppate sotto «Senza prodotto», perché quel denaro è stato speso anche se la sigla non ha ancora un nome.
 
-**La lista si cerca e si pagina.** L'ordine è per spesa del periodo, dal più pesante; la ricerca guarda il nome del prodotto e il filtro la categoria che l'alias gli ha dato (sezione 5.19). Ogni riga porta la serie dei mesi con spesa, pezzi e prezzo unitario, e la forma del prezzo si vede come una linea accanto ai numeri: la riga si apre per leggerli uno per uno.
+**La lista si cerca e si pagina.** L'ordine è per spesa del periodo, dal più pesante; la ricerca guarda il nome del prodotto e il filtro la categoria che l'alias gli ha dato (sezione 5.19). Ogni riga porta la serie dei mesi con spesa, pezzi e prezzo unitario, e la forma del prezzo si vede come una linea accanto ai numeri. La riga si apre su due cose: i mesi uno per uno, e il prezzo in un grafico con gli assi, dove il puntatore dice prezzo unitario, pezzi e spesa di quel mese. I mesi in cui il prodotto non è stato comprato non ci sono, e la schermata lo dice: un mese senza scontrino non è un prezzo a zero, e una linea che lo fingesse sarebbe una bugia con l'aria di un dato.
 
 *Fatto quando*: con almeno due mesi di scontrini, un prodotto comprato più volte mostra la sua serie, il prezzo unitario dell'ultima volta e la variazione contro il periodo prima; cercando «latte» resta il latte solo, e nessuna cifra compare senza che la pagina dica da che giorno a che giorno l'ha letta.
 
