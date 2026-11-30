@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.57 — novembre 2026
+Versione 1.58 — novembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -114,6 +114,12 @@ dice la differenza. Una sigla stampata diventa un prodotto una volta sola (`prod
 della carta si collega quando l'importo e la data ne lasciano uno solo entro due giorni, e lo stesso
 negozio con lo stesso momento e lo stesso subtotale è un duplicato (409). L'import lo guida l'assistente
 dalle API: la schermata degli scontrini non c'è ancora.
+1.58 · la sezione **Fatture** diventa **Documenti** (sezione 5.16-bis) e unisce i tre tipi in una lista
+sola: le fatture, le ricevute e le bollette di Paperless e gli scontrini del ledger (sezione 5.19), i più
+recenti prima, con il tipo in chiaro su ogni riga, un filtro per tipo e la ricerca per titolo o negozio;
+le righe di uno scontrino si aprono dalla lista, con prodotti e sconti. `GET /api/paperwork` è la lista,
+e senza Paperless gli scontrini si vedono lo stesso. Correggere uno scontrino importato non si può
+ancora: manca il comando.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -457,11 +463,13 @@ Il resto del sistema dice com'è andata. Questa sezione serve a una decisione ch
 
 Ogni movimento può avere la sua carta: la fattura, la ricevuta, la bolletta che sta su Paperless. Il collegamento lo fa una regola, e a mano resta la scelta per quello che la regola non può decidere.
 
-**Una regola è per emittente, e dice una cosa sola:** quanto vicino al documento deve stare il movimento che lo paga, contato dalla data del documento. Giorni prima, perché una ricevuta arriva dopo il pagamento e un anno di sedute si paga in acconto; giorni dopo, perché una bolletta esce prima dell'addebito. La finestra si legge in chiaro — «da 120 giorni prima a 10 giorni dopo il documento» — e non come due numeri con un segno: la sezione **Fatture** la mostra accanto a ogni emittente, la scrive con due campi (giorni prima, giorni dopo) e la ripete accanto a ogni documento, così una riga rimasta senza pagamento dice perché. L'importo confrontato è quello che il documento dichiara, esatto al centesimo; un testo che la descrizione del movimento deve contenere — o un'espressione fra barre, come per i servizi — può confermare l'emittente quando l'importo da solo non basta. Una regola si spegne senza cancellarla, e senza regola un documento si collega solo a mano.
+**Una regola è per emittente, e dice una cosa sola:** quanto vicino al documento deve stare il movimento che lo paga, contato dalla data del documento. Giorni prima, perché una ricevuta arriva dopo il pagamento e un anno di sedute si paga in acconto; giorni dopo, perché una bolletta esce prima dell'addebito. La finestra si legge in chiaro — «da 120 giorni prima a 10 giorni dopo il documento» — e non come due numeri con un segno: la sezione **Documenti** la mostra accanto a ogni emittente, la scrive con due campi (giorni prima, giorni dopo) e la ripete accanto a ogni documento, così una riga rimasta senza pagamento dice perché. L'importo confrontato è quello che il documento dichiara, esatto al centesimo; un testo che la descrizione del movimento deve contenere — o un'espressione fra barre, come per i servizi — può confermare l'emittente quando l'importo da solo non basta. Una regola si spegne senza cancellarla, e senza regola un documento si collega solo a mano.
 
 **La regola collega solo quando non c'è niente da scegliere.** Un solo movimento possibile dentro la finestra: si collega. Due o più: nessun collegamento, il documento resta da collegare a mano e la sezione lo dice — un'accoppiata sbagliata costa più di una riga da sistemare. Un movimento che una persona ha collegato, o che la regola ha già usato, non è un candidato; un movimento scollegato a mano non torna collegato da una passata successiva, e un movimento che è metà di un giroconto non è mai un pagamento. Più documenti possono comunque saldarsi con lo stesso movimento, ma solo per scelta di una persona: è il caso di un saldo che copre più ricevute.
 
-Il legame conserva titolo e data del documento com'erano al momento del collegamento, così il movimento mostra la sua carta anche quando Paperless non risponde; il documento resta di Paperless, che è l'unico a possederlo, e scollegarlo non lo tocca. Un movimento cancellato porta via i suoi collegamenti. Il giro si fa anche dall'altra parte, che è quella che serve quando la carta arriva prima del pagamento: la sezione **Fatture** elenca fatture, ricevute e bollette che Paperless ha, con l'importo che il documento dichiara, e accanto il movimento che le salda o la ricerca che lo trova.
+Il legame conserva titolo e data del documento com'erano al momento del collegamento, così il movimento mostra la sua carta anche quando Paperless non risponde; il documento resta di Paperless, che è l'unico a possederlo, e scollegarlo non lo tocca. Un movimento cancellato porta via i suoi collegamenti. Il giro si fa anche dall'altra parte, che è quella che serve quando la carta arriva prima del pagamento: la sezione **Documenti** elenca fatture, ricevute e bollette che Paperless ha, con l'importo che il documento dichiara, e accanto il movimento che le salda o la ricerca che lo trova.
+
+**Una lista sola per i tre tipi, e gli scontrini dentro.** La sezione si chiama **Documenti** e non più **Fatture**, perché il posto dove si cerca una carta è uno: le fatture, le ricevute sanitarie e le bollette che Paperless tiene e gli scontrini della spesa (sezione 5.19), ordinati per data con il più recente in cima. Ogni riga dice di che tipo è, chi l'ha emesso e quanto vale; un filtro restringe a un tipo e la ricerca guarda il titolo e il negozio, e la lista si carica a pagine invece di mostrare tutto in una volta. Le righe di uno scontrino si aprono dalla riga stessa, con i prodotti dietro le sigle e gli sconti, in sola lettura: correggere una riga letta male non ha ancora un comando, e la sezione lo dice. Un documento senza movimento resta «da collegare» e si collega a mano o con la regola, come prima; uno scontrino dice «senza movimento» quando la finestra non ne ha trovato uno, perché il suo legame lo fa l'import (sezione 5.19) e da qui non si riscrive. Un tipo di Paperless che non giustifica un pagamento — un referto, un contratto, un atto — resta fuori dalla lista, come prima: la lista è la carta che spiega un movimento, non l'archivio intero.
 
 ### 5.17 Servizi a prezzo concordato *(costruita, da provare sul NAS)*
 
@@ -505,7 +513,7 @@ Un conflitto non ha una scelta predefinita: resta fermo finché una persona sceg
 
 ### 5.19 Gli scontrini della spesa *(costruita: l'API; la schermata no)*
 
-La spesa di tutti i giorni arriva dal supermercato come scontrino, e lo scontrino è l'unico posto dove si legge *cosa* è stato comprato: il movimento dice «Ipercoop Il Gabbiano 151,52» e niente altro. La sezione archivia la foto in Paperless e importa in AmonHen le righe, così la spesa si legge per prodotto e non solo per negozio. L'import lo guida l'assistente dalle API: una schermata per rivedere gli scontrini importati non c'è ancora.
+La spesa di tutti i giorni arriva dal supermercato come scontrino, e lo scontrino è l'unico posto dove si legge *cosa* è stato comprato: il movimento dice «Ipercoop Il Gabbiano 151,52» e niente altro. La sezione archivia la foto in Paperless e importa in AmonHen le righe, così la spesa si legge per prodotto e non solo per negozio. L'import lo guida l'assistente dalle API; gli scontrini importati si leggono nella sezione **Documenti** insieme alle fatture e alle bollette (sezione 5.16-bis).
 
 **Lo scontrino entra solo se i conti tornano.** La somma delle righe più tutti gli sconti deve dare il subtotale stampato, con la tolleranza di un centesimo. Il controllo è codice, non una lettura a occhio, e viene prima di ogni scrittura: se non torna non si scrive niente da nessuna parte — né la riga, né la foto, né il collegamento — e la risposta dice le due cifre e la differenza. Una riga illeggibile non si inventa: si segnala e si aspetta la correzione di una persona.
 

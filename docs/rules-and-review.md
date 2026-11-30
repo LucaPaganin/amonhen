@@ -30,7 +30,7 @@ Part of what `CLAUDE.md` says before changing code. A rule that changes changes 
   final: it is recorded in `settings` as `documents:unlinked:<paperless_id>` and a
   later pass skips the document. A movement already linked — by hand or by a rule
   — is not a candidate again; two candidates mean a choice, and the pass leaves it
-  to a person. The pass needs Paperless, so it is a button in **Fatture** and
+  to a person. The pass needs Paperless, so it is a button in **Documenti** and
   `documents-link` on the command line, never a step of the bank sync: a Paperless
   that is down must not make the ledger's own write fail.
 

@@ -43,7 +43,8 @@ import type {
   ServiceList,
   ServiceDetail,
   ServiceDraft,
-  InvoicePage,
+  PaperworkPage,
+  ReceiptDetail,
   PaperlessHit,
   PaymentCandidatePage,
   CalendarOutcome,
@@ -253,8 +254,11 @@ export const onlineApi = {
     send<Transaction>("PUT", `/transactions/${transactionId}/splits`, { splits }),
   // A note is the one field of a movement the app writes: everything else is
   // the bank's own statement.
-  invoices: (query: string, offset: number) =>
-    get<InvoicePage>(`/invoices?q=${encodeURIComponent(query)}&offset=${offset}`),
+  paperwork: (kind: string, query: string, offset: number) =>
+    get<PaperworkPage>(
+      `/paperwork?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&offset=${offset}`,
+    ),
+  receipt: (id: number) => get<ReceiptDetail>(`/receipts/${id}`),
   searchDocuments: (query: string) =>
     get<{ configured: boolean; items: PaperlessHit[] }>(
       `/documents/search?q=${encodeURIComponent(query)}`,

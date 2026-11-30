@@ -2,7 +2,13 @@ import { useCallback, useEffect, useId, useState } from "react";
 
 import { api, errorMessage } from "../api";
 import { formatAmount, formatDateWithYear, windowText } from "../format";
-import type { DocumentRule, Invoice, InvoicePage, Transaction } from "../types";
+import type {
+  DocumentRule,
+  PaperworkPage,
+  PaperworkRow,
+  ReceiptDetail,
+  Transaction,
+} from "../types";
 
 /** The rule being written: two day counts and an optional word from the description. */
 interface RuleDraft {
@@ -13,17 +19,29 @@ interface RuleDraft {
   active: boolean;
 }
 
-/** The invoices and receipts Paperless holds, and the payment each one justifies. */
-export function InvoicesScreen({ refreshToken }: { refreshToken: number }) {
-  const [page, setPage] = useState<InvoicePage | null>(null);
+/** The kinds the list shows, in the order a person looks for them. */
+const KINDS = [
+  { value: "", label: "Tutti" },
+  { value: "Fattura", label: "Fatture" },
+  { value: "Bolletta", label: "Bollette" },
+  { value: "Ricevuta sanitaria", label: "Ricevute" },
+  { value: "Scontrino", label: "Scontrini" },
+] as const;
+
+/** Fatture, bollette, ricevute e scontrini: una lista sola, e il pagamento che salda ognuno. */
+export function DocumentsScreen({ refreshToken }: { refreshToken: number }) {
+  const [page, setPage] = useState<PaperworkPage | null>(null);
+  const [kind, setKind] = useState<string>("");
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [linking, setLinking] = useState<Invoice | null>(null);
+  const [linking, setLinking] = useState<PaperworkRow | null>(null);
   const [rules, setRules] = useState<DocumentRule[]>([]);
   const [draft, setDraft] = useState<RuleDraft | null>(null);
   const [running, setRunning] = useState(false);
   const [savingRule, setSavingRule] = useState(false);
+  const [openReceipt, setOpenReceipt] = useState<number | null>(null);
+  const [receipt, setReceipt] = useState<ReceiptDetail | null>(null);
 
   const loadRules = useCallback(async () => {
     try {
@@ -82,9 +100,9 @@ export function InvoicesScreen({ refreshToken }: { refreshToken: number }) {
     }
   };
 
-  const load = useCallback(async (text: string) => {
+  const load = useCallback(async (which: string, text: string) => {
     try {
-      setPage(await api.invoices(text, 0));
+      setPage(await api.paperwork(which, text, 0));
       setError(null);
     } catch (err) {
       setError(errorMessage(err));
@@ -92,32 +110,48 @@ export function InvoicesScreen({ refreshToken }: { refreshToken: number }) {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => void load(query), 250);
+    const timer = setTimeout(() => void load(kind, query), 250);
     return () => clearTimeout(timer);
-  }, [load, query, refreshToken]);
+  }, [load, kind, query, refreshToken]);
 
   const more = async () => {
     if (page === null) return;
     try {
-      const next = await api.invoices(query, page.items.length);
+      const next = await api.paperwork(kind, query, page.items.length);
       setPage({ ...next, items: [...page.items, ...next.items] });
     } catch (err) {
       setError(errorMessage(err));
     }
   };
 
-  const reload = async (text = query) => {
-    await load(text);
+  const reload = async (text = query, which = kind) => {
+    await load(which, text);
     if (linking !== null) setLinking(null);
+  };
+
+  const showLines = async (row: PaperworkRow) => {
+    if (row.receipt_id === null) return;
+    if (openReceipt === row.receipt_id) {
+      setOpenReceipt(null);
+      setReceipt(null);
+      return;
+    }
+    setOpenReceipt(row.receipt_id);
+    setReceipt(null);
+    try {
+      setReceipt(await api.receipt(row.receipt_id));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
   };
 
   return (
     <section className="screen">
       <header className="screen__header">
         <div>
-          <h1 className="screen__title">Fatture</h1>
+          <h1 className="screen__title">Documenti</h1>
           <p className="screen__subtitle">
-            Le fatture, le ricevute e le bollette che hai in Paperless, e il pagamento che le salda.
+            Fatture, bollette e scontrini in una lista sola, e il movimento che li salda.
           </p>
         </div>
         <div className="screen__actions">
@@ -130,8 +164,8 @@ export function InvoicesScreen({ refreshToken }: { refreshToken: number }) {
 
       {error !== null ? (
         <div className="state state--error" role="alert">
-          <p>Paperless non risponde: {error}</p>
-          <button type="button" className="button" onClick={() => void load(query)}>
+          <p>Qualcosa non ha risposto: {error}</p>
+          <button type="button" className="button" onClick={() => void load(kind, query)}>
             Riprova
           </button>
         </div>
@@ -145,10 +179,11 @@ export function InvoicesScreen({ refreshToken }: { refreshToken: number }) {
       {page !== null && !page.configured ? (
         <p className="hint">
           Paperless non è configurato: servono AMONHEN_PAPERLESS_URL e AMONHEN_PAPERLESS_TOKEN.
+          Gli scontrini si vedono lo stesso, perché stanno nel ledger.
         </p>
       ) : null}
 
-      {page !== null && page.configured ? (
+      {page !== null ? (
         <section className="panel">
           <details className="account-row__more" open={draft !== null}>
             <summary>
@@ -200,7 +235,7 @@ export function InvoicesScreen({ refreshToken }: { refreshToken: number }) {
                     list="rule-correspondents"
                     onChange={(event) => setDraft({ ...draft, correspondent: event.target.value })} />
                   <datalist id="rule-correspondents">
-                    {page?.items.map((invoice) => invoice.correspondent).filter(
+                    {page.items.map((row) => row.issuer).filter(
                       (name): name is string => name !== null && name !== "").filter(
                       (name, index, all) => all.indexOf(name) === index).map((name) => (
                         <option key={name} value={name} />
@@ -241,76 +276,100 @@ export function InvoicesScreen({ refreshToken }: { refreshToken: number }) {
             )}
           </details>
 
+          <div className="filters__chips" role="group" aria-label="Tipo di documento">
+            {KINDS.map((choice) => (
+              <button key={choice.value} type="button" aria-pressed={kind === choice.value}
+                className={kind === choice.value ? "chip chip--toggle chip--on" : "chip chip--toggle"}
+                onClick={() => setKind(choice.value)}>
+                {choice.label}
+              </button>
+            ))}
+          </div>
+
           <div className="field">
-            <label htmlFor="invoices-search">Cerca per titolo</label>
-            <input id="invoices-search" className="input" value={query}
-              placeholder="es. Lenti, bolletta, Unipol"
+            <label htmlFor="documents-search">Cerca per titolo, negozio o emittente</label>
+            <input id="documents-search" className="input" value={query}
+              placeholder="es. Lenti, bolletta, ipercoop"
               onChange={(event) => setQuery(event.target.value)} />
           </div>
 
-          {page.items.length === 0 ? (
-            <p className="state">Nessun documento con questa ricerca.</p>
-          ) : (
-            <ul className="flag-list">
-              {page.items.map((invoice) => (
-                <li key={invoice.paperless_id} className="flag-row account-row">
+          <p className="hint">
+            {page.total === 0
+              ? "Nessun documento con questa ricerca."
+              : `${page.total} document${page.total === 1 ? "o" : "i"}${page.items.length < page.total ? `, ${page.items.length} in vista` : ""}, i più recenti prima.`}
+          </p>
+
+          <ul className="flag-list">
+            {page.items.map((row) => {
+              const key = `${row.kind}-${row.paperless_id ?? row.receipt_id}`;
+              const rule = ruleOf(rules, row.issuer);
+              const isReceipt = row.receipt_id !== null;
+              return (
+                <li key={key} className="flag-row account-row">
                   <div className="account-row__name">
-                    {invoice.title}
+                    {row.title}
                     <span className="hint">
-                      {invoice.created === null ? "" : `${formatDateWithYear(invoice.created)} · `}
-                      {invoice.kind ?? "documento"}
-                      {invoice.correspondent === null ? "" : ` · ${invoice.correspondent}`}
-                      {invoice.amount === null ? "" : ` · ${formatAmount(invoice.amount)}`}
-                      {ruleOf(rules, invoice.correspondent) === null
-                        ? ""
-                        : ` · ${ruleOf(rules, invoice.correspondent)!.window}`}
+                      {row.date === null ? "" : `${formatDateWithYear(row.date)} · `}
+                      {row.kind}
+                      {row.issuer === null ? "" : ` · ${row.issuer}`}
+                      {row.amount === null ? "" : ` · ${formatAmount(row.amount)}`}
+                      {rule === null ? "" : ` · ${rule.window}`}
                     </span>
                   </div>
                   <div className="account-row__balance">
-                    {invoice.movements.length === 0 ? "da collegare" : ""}
+                    {row.movements.length === 0 ? (isReceipt ? "senza movimento" : "da collegare") : ""}
                   </div>
                   <div className="invoices__links">
-                    {invoice.movements.map((movement) => (
+                    {row.movements.map((movement) => (
                       <span key={movement.id} className="services__payment">
                         <span>
                           {formatDateWithYear(movement.date)} · {formatAmount(movement.amount)} ·{" "}
                           {movement.description.slice(0, 40)}
                         </span>
-                        <button type="button" className="button button--ghost" onClick={async () => {
-                          try {
-                            await api.unlinkDocument(movement.id, invoice.paperless_id);
-                            setNotice(`«${invoice.title}» scollegata dal movimento del ${formatDateWithYear(movement.date)}`);
-                            await reload();
-                          } catch (err) {
-                            setError(errorMessage(err));
-                          }
-                        }}>
-                          Scollega
-                        </button>
+                        {isReceipt ? null : (
+                          <button type="button" className="button button--ghost" onClick={async () => {
+                            try {
+                              await api.unlinkDocument(movement.id, row.paperless_id as number);
+                              setNotice(`«${row.title}» scollegato dal movimento del ${formatDateWithYear(movement.date)}`);
+                              await reload();
+                            } catch (err) {
+                              setError(errorMessage(err));
+                            }
+                          }}>
+                            Scollega
+                          </button>
+                        )}
                       </span>
                     ))}
-                    {linking?.paperless_id === invoice.paperless_id ? null : (
-                      <button type="button" className="button"
-                        onClick={() => setLinking(invoice)}>
-                        {invoice.movements.length === 0 ? "Collega a un movimento" : "Collega un altro movimento"}
+                    {isReceipt ? (
+                      <button type="button" className="button" onClick={() => void showLines(row)}>
+                        {openReceipt === row.receipt_id ? "Nascondi le righe" : "Vedi le righe"}
+                      </button>
+                    ) : null}
+                    {isReceipt || linking?.paperless_id === row.paperless_id ? null : (
+                      <button type="button" className="button" onClick={() => setLinking(row)}>
+                        {row.movements.length === 0 ? "Collega a un movimento" : "Collega un altro movimento"}
                       </button>
                     )}
-                    {linking?.paperless_id === invoice.paperless_id ? (
+                    {!isReceipt && linking?.paperless_id === row.paperless_id ? (
                       <MovementPicker
-                        invoice={invoice}
+                        row={row}
                         onCancel={() => setLinking(null)}
                         onLinked={async (movement) => {
-                          setNotice(`«${invoice.title}» collegata al movimento del ${formatDateWithYear(movement.date)}`);
+                          setNotice(`«${row.title}» collegato al movimento del ${formatDateWithYear(movement.date)}`);
                           await reload();
                         }}
                         onError={setError}
                       />
                     ) : null}
+                    {isReceipt && openReceipt === row.receipt_id ? (
+                      <ReceiptLines receipt={receipt} />
+                    ) : null}
                   </div>
                 </li>
-              ))}
-            </ul>
-          )}
+              );
+            })}
+          </ul>
 
           {page.items.length < page.total ? (
             <button type="button" className="button button--block" onClick={() => void more()}>
@@ -324,24 +383,62 @@ export function InvoicesScreen({ refreshToken }: { refreshToken: number }) {
 }
 
 /** The rule of this issuer, when it has one: its window explains a row that stayed alone. */
-function ruleOf(rules: DocumentRule[], correspondent: string | null): DocumentRule | null {
-  if (correspondent === null) return null;
-  return rules.find((rule) => rule.correspondent === correspondent && rule.active) ?? null;
+function ruleOf(rules: DocumentRule[], issuer: string | null): DocumentRule | null {
+  if (issuer === null) return null;
+  return rules.find((rule) => rule.correspondent === issuer && rule.active) ?? null;
+}
+
+/** The lines of one receipt, as the paper printed them, with what the discounts took off. */
+function ReceiptLines({ receipt }: { receipt: ReceiptDetail | null }) {
+  if (receipt === null) {
+    return <p className="hint" aria-busy="true">Leggo le righe…</p>;
+  }
+  return (
+    <div className="services__picker">
+      <p className="hint">
+        {receipt.store.name}
+        {receipt.store.address === null ? "" : ` · ${receipt.store.address}`}
+        {receipt.datetime === null ? "" : ` · ${formatDateWithYear(receipt.datetime)}`}
+        {" · "}subtotale {formatAmount(receipt.subtotal)}
+        {receipt.saved === "0.00" ? "" : ` · risparmio ${formatAmount(receipt.saved)}`}
+      </p>
+      <ul className="trash-list">
+        {receipt.items.map((line) => (
+          <li key={line.line} className="services__payment">
+            <span>
+              {line.line}. {line.raw_description}
+              {line.product === null ? "" : ` · ${line.product}`}
+              {line.not_for_sale ? " · NS" : ""}
+              {line.discounts.map((discount) => (
+                <span key={`${line.line}-${discount.amount}`} className="hint">
+                  {" · sconto "}
+                  {formatAmount(discount.amount)}
+                  {discount.percent === null ? "" : ` (${discount.percent}%)`}
+                </span>
+              ))}
+            </span>
+            <span>{formatAmount(line.line_total)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">{receipt.match.text}.</p>
+    </div>
+  );
 }
 
 /** Finds the movement that pays this document: same issuer, same days, to read. */
 function MovementPicker({
-  invoice,
+  row,
   onLinked,
   onCancel,
   onError,
 }: {
-  invoice: Invoice;
+  row: PaperworkRow;
   onLinked: (movement: Transaction) => void;
   onCancel: () => void;
   onError: (message: string) => void;
 }) {
-  const [query, setQuery] = useState(invoice.correspondent ?? "");
+  const [query, setQuery] = useState(row.issuer ?? "");
   const [found, setFound] = useState<Transaction[] | null>(null);
   const fieldId = useId();
 
@@ -360,8 +457,9 @@ function MovementPicker({
   }, [query, onError]);
 
   const attach = async (movement: Transaction) => {
+    if (row.paperless_id === null) return;
     try {
-      await api.linkDocument(movement.id, invoice.paperless_id);
+      await api.linkDocument(movement.id, row.paperless_id);
       onLinked(movement);
     } catch (err) {
       onError(errorMessage(err));
@@ -371,7 +469,7 @@ function MovementPicker({
   return (
     <div className="services__picker">
       <div className="field">
-        <label htmlFor={`${fieldId}-q`}>Movimento che la paga</label>
+        <label htmlFor={`${fieldId}-q`}>Movimento che lo paga</label>
         <input id={`${fieldId}-q`} className="input" autoFocus value={query}
           placeholder="controparte, descrizione o importo"
           onChange={(event) => setQuery(event.target.value)} />

@@ -178,6 +178,31 @@ class ReceiptsMixin:
                 )
             return RecordedReceipt(id=receipt_id, match="linked", transaction=movement)
 
+    def receipts_page(
+        self, *, query: str = "", offset: int = 0, limit: int = 20,
+    ) -> tuple[list[sqlite3.Row], int]:
+        """A page of receipts, the newest first, and how many match.
+
+        The search looks at the shop's name: a receipt has no title of its own, and
+        the shop is what a person types when they look for one.
+        """
+        text = query.strip()
+        where = "WHERE lower(r.store_name) LIKE lower(?)" if text else ""
+        params: tuple = (f"%{text}%",) if text else ()
+        total = self.conn.execute(f"SELECT count(*) FROM receipt r {where}", params).fetchone()[0]
+        rows = self.conn.execute(
+            f"""SELECT r.id, r.store_name, r.purchased_at, r.subtotal, r.total,
+                       r.paperless_document_id, r.transaction_id,
+                       t.date AS movement_date, t.amount AS movement_amount,
+                       t.description AS movement_description
+                FROM receipt r LEFT JOIN transactions t ON t.id = r.transaction_id
+                {where}
+                ORDER BY r.purchased_at DESC, r.id DESC
+                LIMIT ? OFFSET ?""",
+            (*params, limit, offset),
+        ).fetchall()
+        return rows, int(total)
+
     def receipt(self, receipt_id: int) -> sqlite3.Row | None:
         return self.conn.execute(
             """SELECT r.id, r.store_name, r.store_address, r.store_vat, r.purchased_at,

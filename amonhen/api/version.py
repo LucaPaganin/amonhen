@@ -72,5 +72,7 @@ from __future__ import annotations
 # `services.offline.FORMAT`, which does not move with this number.
 # 49 is the shop receipts (desiderata 5.19): `/api/product-aliases` and the routes
 # under `/api/receipts`, which validate a receipt against its own subtotal, refuse
-# a duplicate and write the movement that paid it when exactly one fits.
-API_VERSION = 49
+# a duplicate and write the movement that paid it when exactly one fits. 50 is the
+# unified document list: `GET /api/paperwork` answers with fatture, bollette and
+# scontrini in one page, each row carrying `kind`, `date`, `issuer`, `receipt_id`.
+API_VERSION = 50

@@ -67,13 +67,17 @@ class FakePaperless:
     def one(self, paperless_id: int) -> dict:
         return next(document for document in self.documents if document["paperless_id"] == paperless_id)
 
-    def invoices(self, query: str = "", offset: int = 0, limit: int = 20) -> tuple[list[dict], int]:
+    def invoices(
+        self, query: str = "", offset: int = 0, limit: int = 20, *,
+        kinds: tuple[str, ...] | None = None,
+    ) -> tuple[list[dict], int]:
         found = [
             {**document, "amount": "51.00"}
             for document in self.documents
             if query.lower() in document["title"].lower()
+            and (not kinds or document["kind"] in kinds)
         ]
-        return found, len(found)
+        return found[offset:offset + limit], len(found)
 
 
 @pytest.fixture

@@ -15,7 +15,7 @@ export type TabId =
   | "plan"
   | "portfolio"
   | "services"
-  | "invoices"
+  | "documents"
   | "offline"
   | "setup"
   | "guide";
@@ -123,10 +123,10 @@ const SECTIONS: Section[] = [
     Icon: ServicesIcon,
   },
   {
-    id: "invoices",
-    label: "Fatture",
-    short: "Fatture",
-    hint: "Le fatture e le ricevute di Paperless, e il pagamento che le salda",
+    id: "documents",
+    label: "Documenti",
+    short: "Documenti",
+    hint: "Le fatture, le bollette e gli scontrini, e il pagamento che li salda",
     inBar: false,
     Icon: InvoicesIcon,
   },

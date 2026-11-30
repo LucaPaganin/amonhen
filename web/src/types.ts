@@ -447,11 +447,63 @@ export interface TransactionDocument {
   kind: string | null;
 }
 
-/** One document of the archive that justifies a payment, with what pays it. */
-export interface Invoice extends PaperlessHit {
-  /** The total the document states, when Paperless has the field. */
+/**
+ * One row of the Documenti list: a fattura, una bolletta, una ricevuta sanitaria o
+ * uno scontrino, with the movement that pays it. The scontrini come dal ledger, gli
+ * altri da Paperless: la riga ha la stessa forma perché la lista è una sola.
+ */
+export interface PaperworkRow {
+  /** The document type as Paperless or the receipt calls it. */
+  kind: string;
+  title: string;
+  /** The document's own date (YYYY-MM-DD): `created` on Paperless, the shopping day here. */
+  date: string | null;
+  /** Who issued it: Paperless's correspondent, or the shop of a receipt. */
+  issuer: string | null;
   amount: string | null;
+  paperless_id: number | null;
+  /** Only on a receipt: what `/api/receipts/{id}` answers with its lines. */
+  receipt_id: number | null;
   movements: InvoiceMovement[];
+}
+
+export interface PaperworkPage {
+  configured: boolean;
+  kind: string;
+  total: number;
+  limit: number;
+  offset: number;
+  items: PaperworkRow[];
+}
+
+/** One line of a receipt, as the paper printed it (desiderata 5.19). */
+export interface ReceiptLine {
+  line: number;
+  raw_description: string;
+  product: string | null;
+  category: string | null;
+  quantity: string;
+  unit_price: string | null;
+  line_total: string;
+  vat_code: string | null;
+  not_for_sale: boolean;
+  discounts: { amount: string; percent: string | null; type: string }[];
+}
+
+export interface ReceiptDetail {
+  id: number;
+  store: { name: string; address: string | null; vat_number: string | null };
+  datetime: string | null;
+  subtotal: string;
+  total: string | null;
+  /** What the discounts took off, positive. */
+  saved: string;
+  paperless_document_id: number | null;
+  created_at: string;
+  items: ReceiptLine[];
+  movement: InvoiceMovement | null;
+  /** How the receipt stands with its payment, in words (`linked`, `none`, …). */
+  match: { status: string; text: string; candidates: InvoiceMovement[] };
 }
 
 /** How far from a document its payment may sit, in days on each side (5.16-bis). */
@@ -477,14 +529,6 @@ export interface InvoiceMovement {
   date: string;
   amount: string;
   description: string;
-}
-
-export interface InvoicePage {
-  configured: boolean;
-  total: number;
-  limit: number;
-  offset: number;
-  items: Invoice[];
 }
 
 /** One hit of a Paperless search: the document plus who issued it. */

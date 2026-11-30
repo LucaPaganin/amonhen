@@ -19,6 +19,7 @@ from amonhen.api.schemas import (
 )
 from amonhen.models import parse_decimal
 from amonhen.composition import invoice_source
+from amonhen.services import paperwork as paperwork_lists
 from amonhen.ports.portfolio import SourceUnavailable
 
 
@@ -205,6 +206,31 @@ def build(ctx: AppContext) -> APIRouter:
                 for item in found
             ],
         }
+
+    @router.get("/api/paperwork")
+    def paperwork(
+        kind: str = "",
+        q: str = "",
+        limit: int = Query(20, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+    ) -> dict:
+        """Fatture, bollette e scontrini in una pagina sola, i più recenti prima.
+
+        The unified list of desiderata 5.16-bis: the documents of Paperless and the
+        receipts of the ledger, told apart by `kind`. Without Paperless the receipts
+        still answer, because they live here.
+        """
+        try:
+            source = invoice_source()
+        except ValueError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        try:
+            with ledger_scope() as ledger:
+                return paperwork_lists.page(
+                    ledger, source, kind=kind, query=q, offset=offset, limit=limit
+                )
+        except SourceUnavailable as exc:
+            raise HTTPException(status_code=502, detail=f"Paperless non risponde: {exc}") from exc
 
     @router.get("/api/documents/search")
     def search_documents(q: str = "") -> dict:

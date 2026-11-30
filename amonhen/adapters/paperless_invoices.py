@@ -62,15 +62,20 @@ class PaperlessInvoices:
         newest = sorted(found.values(), key=lambda row: row.get("created") or "", reverse=True)
         return [self._document(row) for row in newest[:limit]]
 
-    def invoices(self, query: str = "", offset: int = 0, limit: int = 20) -> tuple[list[dict], int]:
+    def invoices(
+        self, query: str = "", offset: int = 0, limit: int = 20, *,
+        kinds: tuple[str, ...] | None = None,
+    ) -> tuple[list[dict], int]:
         """The documents that justify a payment, the newest first, and how many there are.
 
         The search looks at the title: here the titles say who sent it and when
         ("Fattura Lenti - giugno/luglio 2026"), which is what a person types. The
-        amount is on the row, to be read rather than searched.
+        amount is on the row, to be read rather than searched. `kinds` narrows the
+        list to some document types: empty asks for every one of them.
         """
+        names = INVOICE_TYPES if kinds is None else tuple(kinds)
         types = [identifier for identifier in
-                 (self._id_of("document_types", name) for name in INVOICE_TYPES)
+                 (self._id_of("document_types", name) for name in names)
                  if identifier is not None]
         params = {
             "page": offset // limit + 1,
