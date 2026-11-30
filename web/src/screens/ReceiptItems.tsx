@@ -110,7 +110,9 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
           </div>
 
           <p className="hint">
-            Leggo gli scontrini {page.period.text}. La spesa è al netto degli sconti; il prezzo unitario è
+            Leggo{" "}
+            {page.period.months === 0 ? page.period.text : `gli scontrini ${page.period.text}`}. La
+            spesa è al netto degli sconti; il prezzo unitario è
             la spesa divisa per i pezzi, ed è quello che si confronta fra un mese e l'altro. La variazione
             guarda il periodo precedente uguale
             {page.period.months === 0 ? "" : ` (dal ${italian(page.previous.from)} al ${italian(page.previous.to)})`}.

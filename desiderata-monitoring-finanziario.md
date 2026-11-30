@@ -134,7 +134,8 @@ disegnati come linea, barre o area, e salvati come viste. La lente si riapre e r
 oggi; le serie sono al massimo otto e il resto è *Altre*.
 1.62 · il prezzo di un prodotto si guarda, non solo si legge (sezione 5.20): aprendo la riga in
 **Spesa per prodotto** la serie dei mesi diventa un grafico con gli assi e il puntatore. I mesi senza
-quel prodotto restano fuori, e la schermata lo dice.
+quel prodotto restano fuori, e la schermata lo dice. La finestra scelta come *Tutto* non si annuncia
+più «dal 01/01/1970» — una data che nessuno ha letto — ma «tutti gli scontrini importati, fino al …».
 
 La storia completa è in `docs/storia-desiderata.md`.
 

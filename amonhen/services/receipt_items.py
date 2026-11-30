@@ -52,7 +52,7 @@ def overview(
             "months": months,
             "from": start.isoformat(),
             "to": end.isoformat(),
-            "text": f"dal {_italian(start)} al {_italian(end)}",
+            "text": _period_text(start, end, months),
         },
         "previous": {
             "from": _previous_start(start, end).isoformat(),
@@ -166,6 +166,13 @@ def _period(today: dt.date, months: int) -> tuple[dt.date, dt.date]:
         return dt.date(1970, 1, 1), today
     start = _add_months(today.replace(day=1), -(months - 1))
     return start, today
+
+
+def _period_text(start: dt.date, end: dt.date, months: int) -> str:
+    """The window in words: «tutto» is not «dal 1970», which nobody read."""
+    if months <= 0:
+        return f"tutti gli scontrini importati, fino al {_italian(end)}"
+    return f"dal {_italian(start)} al {_italian(end)}"
 
 
 def _previous_start(start: dt.date, end: dt.date) -> dt.date:

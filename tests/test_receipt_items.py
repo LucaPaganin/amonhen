@@ -12,6 +12,18 @@ from amonhen.ledger import Ledger
 MINIMAL_CONFIG = Path(__file__).resolve().parent / "fixtures" / "config" / "minimal.json"
 
 
+def test_the_window_said_in_words_does_not_invent_a_1970():
+    """«Tutto» non è «dal 1970»: la frase dice cosa è stato letto davvero."""
+    from amonhen.services.receipt_items import _period_text
+
+    assert _period_text(dt.date(1970, 1, 1), dt.date(2026, 11, 30), 0) == (
+        "tutti gli scontrini importati, fino al 30/11/2026"
+    )
+    assert _period_text(dt.date(2025, 12, 1), dt.date(2026, 11, 30), 12) == (
+        "dal 01/12/2025 al 30/11/2026"
+    )
+
+
 def line(description: str, total: float, *, quantity: float = 1, discounts: list | None = None) -> dict:
     return {
         "raw_description": description,
