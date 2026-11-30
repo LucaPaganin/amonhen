@@ -157,7 +157,7 @@ export function DocumentsScreen({ refreshToken }: { refreshToken: number }) {
         <div className="screen__actions">
           <button type="button" className="button button--primary" disabled={running}
             onClick={() => void runRules()}>
-            {running ? "Collego…" : "Collega le fatture"}
+            {running ? "Collego…" : "Collega i documenti"}
           </button>
         </div>
       </header>
@@ -398,7 +398,7 @@ function ReceiptLines({ receipt }: { receipt: ReceiptDetail | null }) {
       <p className="hint">
         {receipt.store.name}
         {receipt.store.address === null ? "" : ` · ${receipt.store.address}`}
-        {receipt.datetime === null ? "" : ` · ${formatDateWithYear(receipt.datetime)}`}
+        {receipt.datetime === null ? "" : ` · ${formatDateWithYear(receipt.datetime.slice(0, 10))}`}
         {" · "}subtotale {formatAmount(receipt.subtotal)}
         {receipt.saved === "0.00" ? "" : ` · risparmio ${formatAmount(receipt.saved)}`}
       </p>
