@@ -6,7 +6,7 @@ import type { CustomChartKind } from "../components/Charts";
 import { Help } from "../components/Help";
 import { PeriodRange } from "../components/PeriodRange";
 import type { Period } from "../components/PeriodRange";
-import { formatAmount, lastMonths } from "../format";
+import { formatAmount, lastMonths, toAmount } from "../format";
 import type {
   Account,
   Category,
@@ -387,6 +387,13 @@ export function CustomChartsScreen({ refreshToken }: CustomChartsScreenProps) {
             <p className="chart-note">
               Le {payload.collapsed} voci più piccole sono sommate in «Altre»: un grafico con
               trenta linee non si legge.
+            </p>
+          ) : null}
+          {payload.metric === "spending" &&
+          payload.series.some((series) => toAmount(series.total) < 0) ? (
+            <p className="chart-note">
+              Una serie negativa non è una spesa: i contributi abbassano le spese del conto che li
+              riceve, e la loro riga porta il segno invece di sparire dal grafico.
             </p>
           ) : null}
           {payload.overlapping ? (
