@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.56 — novembre 2026
+Versione 1.57 — novembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -108,6 +108,12 @@ per emittente, in giorni prima e dopo la data del documento, e si legge in chiar
 da sé solo quando il movimento possibile è uno, e due candidati restano la scelta di una persona. La
 finestra si scrive e si spegne dalla sezione **Fatture**, che la mostra accanto a ogni emittente e a
 ogni documento, e il pulsante *Collega le fatture* fa passare le regole su quello che Paperless ha.*
+1.57 · gli scontrini della spesa (sezione 5.19): la foto va in Paperless e le righe entrano nel ledger,
+ma solo se righe e sconti sommano al subtotale stampato — altrimenti non si scrive niente e la risposta
+dice la differenza. Una sigla stampata diventa un prodotto una volta sola (`product_alias`), il movimento
+della carta si collega quando l'importo e la data ne lasciano uno solo entro due giorni, e lo stesso
+negozio con lo stesso momento e lo stesso subtotale è un duplicato (409). L'import lo guida l'assistente
+dalle API: la schermata degli scontrini non c'è ancora.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -497,6 +503,24 @@ Un conflitto non ha una scelta predefinita: resta fermo finché una persona sceg
 
 *Fatto quando*: in treno, senza rete, si apre l'app, si categorizza la coda scaricata la sera prima e si scrive una nota; tornata la rete, l'anteprima dice cosa succederà a ciascuna modifica, un movimento cambiato apposta sul server nel frattempo compare come conflitto e non si applica senza una scelta, e inviare due volte la stessa coda lascia il ledger com'era dopo il primo invio.
 
+### 5.19 Gli scontrini della spesa *(costruita: l'API; la schermata no)*
+
+La spesa di tutti i giorni arriva dal supermercato come scontrino, e lo scontrino è l'unico posto dove si legge *cosa* è stato comprato: il movimento dice «Ipercoop Il Gabbiano 151,52» e niente altro. La sezione archivia la foto in Paperless e importa in AmonHen le righe, così la spesa si legge per prodotto e non solo per negozio. L'import lo guida l'assistente dalle API: una schermata per rivedere gli scontrini importati non c'è ancora.
+
+**Lo scontrino entra solo se i conti tornano.** La somma delle righe più tutti gli sconti deve dare il subtotale stampato, con la tolleranza di un centesimo. Il controllo è codice, non una lettura a occhio, e viene prima di ogni scrittura: se non torna non si scrive niente da nessuna parte — né la riga, né la foto, né il collegamento — e la risposta dice le due cifre e la differenza. Una riga illeggibile non si inventa: si segnala e si aspetta la correzione di una persona.
+
+**Le righe si leggono come le stampa il foglio.** Una riga `SCONTO` appartiene all'articolo sopra di sé; una riga `N x PREZZO` è la quantità e il prezzo unitario dell'articolo sotto; `NS` vuol dire che la riga non è in vendita (i sacchetti) e resta scritto; la descrizione si copia com'è stampata, senza espandere le sigle, perché è la sigla che la tabella degli alias deve imparare e non una versione corretta a mano. Gli sconti si scrivono negativi e stanno sulla riga che li ha, che è dove il foglio li mette; la percentuale c'è quando il foglio la scrive.
+
+**Una sigla diventa un prodotto una volta sola.** `product_alias` lega il testo stampato a un `product`, che ha la sua categoria di spesa; il confronto ignora maiuscole e spazi ai bordi, perché lo stesso foglio stampa `IPERCOOP` e `Ipercoop` e sono la stessa cosa. L'import legge gli alias che ci sono e per quelli che mancano propone in un solo messaggio «sigla → prodotto / categoria», aspettando una conferma: un alias si scrive solo dopo che una persona ha detto cosa vuol dire. Una categoria che non esiste è rifiutata invece di essere creata, perché un errore di battitura creerebbe una categoria che nessuno ha chiesto.
+
+**Il movimento che l'ha pagata si collega solo quando è uno solo.** Il confronto è l'importo al centesimo e la data dello scontrino, da due giorni prima a due giorni dopo; contano solo i soldi usciti, una gamba di un giroconto non è una spesa, e un movimento che uno scontrino ha già preso non è candidato una seconda volta. Con due candidati non si sceglie: lo scontrino si scrive senza movimento e la risposta porta i candidati a una persona. Nessun candidato non è un errore — un conto non sincronizzato non ha il movimento — e la risposta lo dice con la finestra in chiaro.
+
+**Nessun doppione.** Lo stesso negozio, lo stesso momento (ora compresa) e lo stesso subtotale sono lo scontrino già importato: la risposta è un conflitto con l'id che c'è già e non si scrive niente. Lo stesso negozio con un altro momento è un altro scontrino, perché un supermercato ne emette due nello stesso giorno.
+
+**La foto sta in Paperless**, con titolo «Scontrino <negozio> <data>», tipo documento `Scontrino` e `created` alla data dello scontrino; l'id del documento resta sullo scontrino, così le due parti si ritrovano.
+
+*Fatto quando*: la foto di uno scontrino Coop diventa un documento in Paperless e uno scontrino in AmonHen con tutte le righe; uno scontrino con una riga letta male è rifiutato con la differenza in euro e non lascia niente scritto; lo stesso scontrino importato due volte risponde con il conflitto e non raddoppia niente; e il movimento della carta risulta collegato quando è uno solo, con i candidati riportati quando sono due.
+
 ## 6. Modello dati minimo
 
 ```
@@ -640,6 +664,7 @@ Ogni fase è deployabile e usabile da sola. Nessuna fase richiede che la success
   5. le proiezioni per scenari verso ciascun obiettivo, con Coast FI *(fatta: dentro **Piano**)*;
   6. la distribuzione dai rendimenti storici.
 - **Fase 13 — i servizi a prezzo concordato.** *(costruita, da provare sul NAS)* La sezione 5.17: i servizi, il sync del calendario, il collegamento dei pagamenti per testo nella descrizione e a mano, il saldo con la copertura, la sezione nell'app.
+- **Fase 15 — gli scontrini della spesa.** *(costruita: l'API; la schermata no)* La sezione 5.19: l'aritmetica controllata prima di ogni scrittura, le righe con gli sconti stampati sotto di sé, gli alias sigla → prodotto, il collegamento al movimento quando l'importo e la data ne lasciano uno solo, il rifiuto dei doppioni. L'import lo guida l'assistente dalle API; una schermata per rivedere e correggere uno scontrino è il resto della fase.
 - **Fase 14 — si lavora anche senza rete.** *(costruita)* La sezione 5.18, a fette usabili da sole: la shell che si apre offline; il pacchetto scaricato a richiesta e le sezioni in sola lettura; le modifiche offline nella coda **Da inviare**; l'invio con anteprima, conflitti e conferma.
 
 **Stato (ottobre 2026).** Fasi 0-9 consegnate, più il cruscotto con i grafici e la rinomina in AmonHen, la sezione Categorie e regole nell'app, le regole sul testo contenuto nella descrizione o su un'espressione fra barre, la gestione dei giroconti e la loro prova per IBAN, i filtri del cruscotto e la sezione Conti e budget con creazione dei conti e dichiarazione dei saldi. La fase 6 ha aggiunto il pulsante di sync nell'app, la nota locale di un movimento, la cancellazione con il suo tombstone, la flag di reimport per conto e il cestino che ripristina, e la sezione 5.4 che spiega la differenza lasciata da una cancellazione a mano. La fase 7 ha aggiunto il setup guidato della sezione 5.10 e la configurazione che l'app scrive da sé, con la cartella di configurazione montata al posto dei due file. L'immagine la costruisce la CI: un tag `v*` fa girare i test e la build del bundle, poi pubblica su GHCR (`linux/amd64`), e il NAS tira l'immagine con il suo `AMONHEN_TAG` invece di costruire dal sorgente — il NAS non ha bisogno del repository. L'immagine e pubblicata: il tag `v1.3.0` ha fatto girare test e build del bundle, poi la CI l'ha costruita per linux/amd64 e messa su GHCR. La fase 8 ha aggiunto la copia che non c'era — snapshot datati e consistenti del ledger e della configurazione, con la ritenzione, il ripristino e il cron che li comanda (sezione 5.11) — e la prova locale in container dell'intero primo avvio: la banca finta che risponde dalle fixture, il wizard percorso davvero, lo snapshot e il ritorno dallo snapshot, così il primo avvio e il ripristino non si provano la prima volta sul NAS. Accettare una proposta decide i movimenti e basta: una regola nasce solo se la casella la chiede, e con il testo che si scrive nel dialogo. La fase 9 ha dato al budget una sezione sua e la pianificazione della sezione 5.12. Un conto collegato si sincronizza anche su un periodo scelto, passato compreso, con l'esito per finestra e i probabili doppioni dell'import tenuti da parte finché una persona decide (sezione 5.1). Le metriche si chiamano con parole che dicono cosa misurano invece che burn e runway. Una regola può cancellare o registrare un giroconto, ristretta a un conto e a un intervallo di importi; un conto si elimina dall'app, e i movimenti si cancellano o si categorizzano in blocco. Una regola di giroconto verso un conto creato a mano gli scrive l'altra gamba, e quel conto può contare nel patrimonio per il saldo calcolato dai movimenti (sezioni 5.5 e 5.8): è come si tiene il conto deposito di Revolut, che Enable Banking non espone. Lavoro aperto, tracciato nel backlog: il primo deploy sul NAS di quell'immagine e il consenso di Fineco da rinnovare.

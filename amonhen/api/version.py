@@ -70,4 +70,7 @@ from __future__ import annotations
 # 48 is the offline copy (desiderata 5.18): `/api/offline/bundle`, `/api/offline/preview` and
 # `/api/offline/commit`. The operations they read have a format of their own,
 # `services.offline.FORMAT`, which does not move with this number.
-API_VERSION = 48
+# 49 is the shop receipts (desiderata 5.19): `/api/product-aliases` and the routes
+# under `/api/receipts`, which validate a receipt against its own subtotal, refuse
+# a duplicate and write the movement that paid it when exactly one fits.
+API_VERSION = 49

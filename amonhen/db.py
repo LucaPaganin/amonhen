@@ -388,6 +388,72 @@ CREATE TABLE IF NOT EXISTS document_rules (
     active INTEGER NOT NULL DEFAULT 1
 );
 
+-- Desiderata 5.19: a product a sigla stands for, and the spending category it
+-- belongs to. One product collects the aliases of the same thing.
+CREATE TABLE IF NOT EXISTS product (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    category_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL
+);
+
+-- What one printed description reads as. The paper prints the same sigla twice,
+-- and `IPERCOOP` and `Ipercoop` are one product, not two: the key is the text
+-- trimmed and lower-cased, the raw description is kept as it was printed.
+CREATE TABLE IF NOT EXISTS product_alias (
+    key TEXT PRIMARY KEY,
+    raw_description TEXT NOT NULL,
+    product_id INTEGER NOT NULL REFERENCES product(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+);
+
+-- A receipt read from a photo of the paper. The lines keep what the paper said,
+-- verbatim, because reading it again is the point of keeping it: `subtotal` is
+-- net of the discounts printed under the lines, `total` is the money paid when
+-- the receipt states it apart (a deposit, a return).
+CREATE TABLE IF NOT EXISTS receipt (
+    id INTEGER PRIMARY KEY,
+    store_name TEXT NOT NULL,
+    store_address TEXT,
+    store_vat TEXT,
+    -- 'YYYY-MM-DDTHH:MM' as printed, NULL when it could not be read.
+    purchased_at TEXT,
+    subtotal TEXT NOT NULL,
+    total TEXT,
+    -- The movement that paid it: written when the amount and the day left one
+    -- candidate. No receipt claims a movement another one already has.
+    transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+    paperless_document_id INTEGER,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS receipt_purchased_at ON receipt(purchased_at);
+CREATE INDEX IF NOT EXISTS receipt_transaction ON receipt(transaction_id);
+
+CREATE TABLE IF NOT EXISTS receipt_item (
+    id INTEGER PRIMARY KEY,
+    receipt_id INTEGER NOT NULL REFERENCES receipt(id) ON DELETE CASCADE,
+    -- The line's place on the paper, so the receipt is read in the printed order.
+    line_no INTEGER NOT NULL,
+    raw_description TEXT NOT NULL,
+    product_id INTEGER REFERENCES product(id) ON DELETE SET NULL,
+    quantity TEXT NOT NULL DEFAULT '1',
+    unit_price TEXT,
+    -- Before the discounts printed under this line, which are negative rows below.
+    line_total TEXT NOT NULL,
+    vat_code TEXT,
+    not_for_sale INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS receipt_item_receipt ON receipt_item(receipt_id, line_no);
+
+CREATE TABLE IF NOT EXISTS receipt_discount (
+    id INTEGER PRIMARY KEY,
+    item_id INTEGER NOT NULL REFERENCES receipt_item(id) ON DELETE CASCADE,
+    amount TEXT NOT NULL,
+    percent TEXT,
+    kind TEXT NOT NULL DEFAULT 'altro' CHECK (kind IN ('soci', 'clienti', 'promo', 'altro'))
+);
+
 -- Proposals are never applied on their own: a classifier or an LLM writes a
 -- merchant -> category pair here and a human accepts or dismisses it.
 CREATE TABLE IF NOT EXISTS merchant_suggestions (

@@ -59,9 +59,9 @@ Commands: `sync`, `daemon`, `serve`, `import`, `accounts`, `account-add`,
 |---|---|
 |`amonhen/settings.py`|Paths and tunables, each overridable via `AMONHEN_<NAME>`; loads `.env` first|
 |`amonhen/models.py`|`Account`, `Posting`, `IncomingTransaction`, decimal helpers|
-|`amonhen/db.py`|Schema for accounts, transactions, postings, transfer_links, rules, tags, transaction_tags, budgets, budget_months, budget_items, merchant_suggestions, account_balances, settings, held_transactions, goals, profile_facts, tax_parameters, scenarios, instruments, instrument_trades, pension_contributions, prices, portfolio_snapshots, documents, services, service_sessions, service_payments|
+|`amonhen/db.py`|Schema for accounts, transactions, postings, transfer_links, rules, tags, transaction_tags, budgets, budget_months, budget_items, merchant_suggestions, account_balances, settings, held_transactions, goals, profile_facts, tax_parameters, scenarios, instruments, instrument_trades, pension_contributions, prices, portfolio_snapshots, documents, services, service_sessions, service_payments, product, product_alias, receipt, receipt_item, receipt_discount|
 |`amonhen/dedup.py`|`content_hash` fallback identity (whitespace/case normalized)|
-|`amonhen/ledger/`|`Ledger` (`__init__.py`) composes one mixin per sub-domain: `accounts` (accounts, categories, settings), `ingest` (`record`, dedup, pending→booked, held duplicates), `deletions` (the trash), `categorization` (categories of a movement, splits, tags, notes, proposals), `transfer_legs` (pairs, virtual destinations, mirrors), `balances` (the double-entry check, spending, balances, declarations, the opening), `planning` (goals, profile facts, tax years, scenarios — desiderata 5.16), `portfolio` (instruments, trades, the fund's contributions, prices, snapshots), `tracking` (services, sessions, payments — desiderata 5.17); `definitions.py` holds the shared SQL fragments, the balance types and the result types, re-exported by `amonhen.ledger`|
+|`amonhen/ledger/`|`Ledger` (`__init__.py`) composes one mixin per sub-domain: `accounts` (accounts, categories, settings), `ingest` (`record`, dedup, pending→booked, held duplicates), `deletions` (the trash), `categorization` (categories of a movement, splits, tags, notes, proposals), `transfer_legs` (pairs, virtual destinations, mirrors), `balances` (the double-entry check, spending, balances, declarations, the opening), `planning` (goals, profile facts, tax years, scenarios — desiderata 5.16), `portfolio` (instruments, trades, the fund's contributions, prices, snapshots), `tracking` (services, sessions, payments — desiderata 5.17), `receipts` (the shop receipts, their lines and the products behind their sigle — desiderata 5.19); `definitions.py` holds the shared SQL fragments, the balance types and the result types, re-exported by `amonhen.ledger`|
 |`amonhen/config.py`|Reads **and writes** `accounts.json`: Enable Banking credentials, accounts and the `passthrough` declarations; `setup_state` answers the first-setup screen for a file that does not exist yet|
 |`amonhen/services/ingest.py`|`settle_after_ingest`: what follows every write of movements — transfer rules, pairing, passthrough, the double-entry check, the rules — in that order, called by the sync, the import and a held movement written by hand|
 |`amonhen/sync.py`|`SyncService`: per-account fetch → normalize → ledger, then links transfers; `run_period` is one account over a chosen period, window by window; `SyncBusy` is the process-wide guard on one run at a time|
@@ -80,6 +80,8 @@ Commands: `sync`, `daemon`, `serve`, `import`, `accounts`, `account-add`,
 |`amonhen/services/planning.py`|The plan as the API answers it: goals, profile, tax years, the margin over the 12 complete months, and the comparison of two allocations|
 |`amonhen/core/tracking.py`|Desiderata 5.17, pure: which event title is a session (`title_matches`), the FIFO `coverage` of the sessions by the payments|
 |`amonhen/services/tracking.py`|`sync_calendars` (incremental with the sync token, one full read when it expired, then the IBAN links), `overview`, `detail`|
+|`amonhen/core/receipts.py`|Desiderata 5.19, pure: the receipt's own arithmetic (`validation_problem`, one cent of tolerance), the euro conversion that refuses a third decimal, and the window where its payment may sit|
+|`amonhen/ledger/receipts.py`|Desiderata 5.19: the aliases (one product per printed sigla), the duplicate check, the candidate movements, and `record_receipt`, which writes the lines and links the one movement that fits|
 |`amonhen/ports/calendar.py`|`CalendarSource`, `CalendarEvent`, `CalendarChanges`, `CalendarError`, `SyncTokenExpired`|
 |`amonhen/adapters/google_calendar.py`|`GoogleCalendar`: the events of a calendar with a service account, its token signed with PyJWT, pages followed, 410 as `SyncTokenExpired`|
 |`web/src/screens/Invoices.tsx`|The *Fatture* section: the invoices, receipts and bills Paperless holds, each with the payment that justifies it or the search that finds it|
@@ -95,7 +97,7 @@ Commands: `sync`, `daemon`, `serve`, `import`, `accounts`, `account-add`,
 |`amonhen/suggestions.py`|Optional LLM proposals for merchants never seen|
 |`amonhen/queries.py`|The reads the screens need, in SQL beside the ledger: a page of movements (`TransactionFilter`, `transaction_page`), the review queue, the virtual accounts, one row by id. Routes call these and write no SQL; what a missing row means (404, 422) stays the route's|
 |`amonhen/api/app.py`|`create_app`: the exception handlers, one `AppContext`, every router built from it in the order the routes were declared, then the PWA host as the catch-all|
-|`amonhen/api/routes/`|One `APIRouter` per section, each a `build(ctx)`: `setup` (consent flow and first setup; `/callback` answers 303 to `/?setup=1`), `dashboard`, `accounts`, `categories` (with tags and rules), `budgets`, `plan`, `portfolio` (read only), `services` (desiderata 5.17), `review`, `transactions`, `transfers`, `sync`, `imports`|
+|`amonhen/api/routes/`|One `APIRouter` per section, each a `build(ctx)`: `setup` (consent flow and first setup; `/callback` answers 303 to `/?setup=1`), `dashboard`, `accounts`, `categories` (with tags and rules), `budgets`, `plan`, `portfolio` (read only), `services` (desiderata 5.17), `receipts` (desiderata 5.19), `review`, `transactions`, `transfers`, `sync`, `imports`|
 |`amonhen/api/context.py`|`AppContext`: where the ledger and `accounts.json` live, `ledger_scope` (one connection per request, on the request's thread) and `credentials_or_409`|
 |`amonhen/api/schemas.py`, `amonhen/api/payloads.py`|The request bodies, and what the routers share: the payloads they answer with, query parsing, the 404 checks (`_`-named: the package's own, not the API's surface)|
 |`amonhen/api/version.py`|`API_VERSION`, and the history of what each version changed|
@@ -140,7 +142,7 @@ Commands: `sync`, `daemon`, `serve`, `import`, `accounts`, `account-add`,
 |Module|Public surface|
 |---|---|
 |`settings`|`ROOT`, `DB_PATH`, `CONFIG_FILE`, `EB_API`, `SYNC_INTERVAL_HOURS`, `UNCATEGORIZED`, `CREDITS_REVIEW_FROM`, `TRANSFER_MAX_GAP_DAYS`, `MANUAL_PAIR_MAX_GAP_DAYS`, `PAPERLESS_URL`, `PAPERLESS_TOKEN`, `PAPERLESS_PAYSLIP_TYPE`, `PAPERLESS_STATEMENT_TYPE`|
-|`models`|`Account`, `Posting`, `IncomingTransaction`, `parse_decimal`, `format_decimal`|
+|`models`|`Account`, `Posting`, `IncomingTransaction`, `ReceiptStore`, `ReceiptDiscount`, `ReceiptItem`, `ReceiptDraft`, `parse_decimal`, `format_decimal`|
 |`db`|`connect`, `initialize`, `open_ledger_db`, `LedgerConnection`, `deferred_commits`, `MIGRATIONS` (one-off migrations in order; `PRAGMA user_version` counts how many a file has had, and a new one goes at the end)|
 |`ledger`|`Ledger` (with `preview_batch`, `probable_duplicate`, `held_transactions`, `decide_held`, `mirror_transfer`, `mirror_of`, `set_computed_balance`, `set_unreported_funding`, `unrecognized_balances`, `opening_from`, `anchor_opening`, `record_valuation`, `tag`, `tags`, `set_tag_flag`, `delete_tag`, `tags_of`, `add_tag`, `set_tags`, `remove_tag`), `BalanceCheck`, `DeletedTotal`, `Deletion`, `PENDING_WINDOW_DAYS`, `COUNTED_SOURCES_SQL`, `UNRECOGNIZED_SOURCES_SQL`, `bank_balance_source`, `TRANSFER_CLEARING`, `last_read_key`, `limited_key`, `account_setting_keys`, `VALUATION_PREFIX`, `INVESTMENTS_ACCOUNT`, `CREDITS_WHERE`, `RARE_SQL`, `ESSENTIAL_SQL`, `SPENDING_SQL`, `CONTRIBUTION_SQL`|
 |`dedup`|`content_hash`, `normalize_description`|
@@ -154,6 +156,7 @@ Commands: `sync`, `daemon`, `serve`, `import`, `accounts`, `account-add`,
 |`core.planning`|`PROFILE_KEYS`, `TAX_KEYS`, `LIQUIDITY`, `checked`, `parse_brackets`, `income_tax`, `exit_rate`, `compare`, `AllocationResult`, `complete_year`|
 |`core.portfolio`|`BtpTerms`, `Opening`, `coupons`, `accrued`, `btp_value`, `Contribution`, `StatementOperation`, `match_statement`, `split_units`, `fund_position`, `Difference`, `match_flows`, `NetWorth`, `add_months`, `month_end`|
 |`core.returns`|`twr`, `mwr`|
+|`core.receipts`|`MATCH_BEFORE_DAYS`, `MATCH_AFTER_DAYS`, `TOLERANCE`, `window_text`, `euro`, `money`, `receipt_day`, `lines_total`, `discounts_total`, `validation_problem`|
 |`ports.portfolio`|`BrokerSource`, `DocumentSource`, `NavSource`, `BrokerTrade`, `BrokerPosition`, `PricePoint`, `PayslipContribution`, `SourceError`, `SourceUnavailable`, `NavUnavailable`, `FetchedDocument`, `ReadStatement`, `DOCUMENT_KINDS`|
 |`services.portfolio`|`opening`, `open_position`, `retire_opening`, `sync_broker`, `read_documents`, `fetch_nav`, `set_nav`, `nav_missing`, `take_snapshot`, `snapshot_through`, `reconciliations`, `overview`, `holding`|
 |`core.projection`|`SCENARIOS`, `checked_rate`, `monthly_rate`, `growth`, `value_at`, `needed_monthly`, `coast_fi`, `project`, `Projection`|
@@ -187,6 +190,7 @@ change, like the spec.
 |Rules, Da confermare, proposals, the classifier, the LLM, anomalies|`docs/rules-and-review.md`|
 |Sync, periods, held duplicates, consents, `accounts.json`, the key, CSV import|`docs/sync-and-banks.md`|
 |Metrics, `LedgerScope`, the dashboard, the statistics, contributions, budgets|`docs/metrics-and-budgets.md`|
+|The shop receipts, product aliases, the movement that pays a receipt|`docs/receipts.md`|
 |Anything in `web/`|`docs/frontend.md`|
 |The image, snapshots, `.env`|`docs/operations.md`|
 
@@ -298,7 +302,7 @@ change, like the spec.
 
 ## Ledger schema
 
-One SQLite file (`amonhen.db`, overridable with `AMONHEN_DB_PATH`), twenty-eight tables. The
+One SQLite file (`amonhen.db`, overridable with `AMONHEN_DB_PATH`), thirty-three tables. The
 ledger's shape is the first four, and **a transaction has no category column**: the
 category lives on a posting, which is what makes an internal transfer not spending
 by construction.
@@ -329,6 +333,11 @@ by construction.
 |`prices`|4|One value per instrument and day, with its source; a missing month is said, never borrowed|
 |`portfolio_snapshots`|5|Units, value and net paid-in of an instrument at a month end|
 |`transaction_documents`|6|Which Paperless documents justify a movement — a fattura, a ricevuta, a bolletta — with the title and date snapshotted at link time, so the movement shows its paperwork without asking Paperless again. `by_rule` says a rule made the link: a rule never undoes a person's link, a person may undo the rule's. A deleted movement takes its links with it|
+|`product`|3|Desiderata 5.19: a product a printed sigla stands for, with the spending category (`category_id`) its lines belong to|
+|`product_alias`|4|What one printed description reads as: `key` is the text trimmed and lower-cased (so `IPERCOOP` and `Ipercoop` are one alias), `raw_description` is kept as printed, `product_id` is the product it means|
+|`receipt`|10|Desiderata 5.19: a shop receipt — `store_name` / `store_address` / `store_vat`, `purchased_at` (`YYYY-MM-DDTHH:MM` as printed, NULL when unreadable), `subtotal` (net of the discounts on the lines) and `total` (the money paid, when the paper states it apart), `transaction_id` (the movement that paid it, `ON DELETE SET NULL`) and `paperless_document_id` (the photo)|
+|`receipt_item`|10|One line of a receipt in printed order (`line_no`): the description verbatim, the `product_id` it reads as (NULL until an alias says), quantity and unit price as text, `line_total` before the discounts under it, the VAT code, and `not_for_sale` for the paper's `NS` (the bags)|
+|`receipt_discount`|5|A discount printed under a line, negative and hanging on `item_id`: the amount, the `percent` when the paper wrote one, and `kind` (`soci` / `clienti` / `promo` / `altro`)|
 |`document_rules`|1|Desiderata 5.16-bis: one row per issuer, the window in days before and after the document's own date where its payment may sit, and the optional text that confirms the issuer in the movement's description. Empty table: every document links by hand|
 |`documents`|6|A document read from Paperless, once: its Paperless id, kind, when, `outcome` (`importato` / `errore`), the layout and the error. A document here is never read again unless a failed one is retried|
 |`services`|9|Desiderata 5.17: a service with an agreed price — `kind` is `lezione`, `seduta` or `altro`, `direction` `entrata` or `uscita`; `rate` per session or per hour (`billing` `sessione` / `ora`, `default_hours` for an hourly event with no end); the `calendar_id` and `title_pattern` (text the event title carries, or `/an expression/`) its sessions match; `match_text` is the text a movement's description carries to pay it, or `/an expression/` searched in it (case aside, `\\d+` for a month's count); `lookback_days` / `ahead_days` are how far its calendar is read (empty: the ledger's 90 and 90)|
@@ -373,6 +382,7 @@ there are several), `merchant` is the normalized name, and `review_state` /
 |Compare fund and PAC|**Piano** (under *Gestione*): the goals, the profile, the tax year written by hand with its sources each January, then two allocations side by side at one return you write|
 |Project a goal under the three scenarios|**Piano**: write the three scenarios (*Scenari*), then *Dove si arriva* with the capital already put aside and the monthly payment — left empty it is the pace the ledger shows. Coast FI appears for a goal that may stay locked|
 |Attach a movement to its invoice|**Movimenti**: open a movement and *Collega una fattura* — or **Fatture** (under *Gestione*): the documents arrive from Paperless (Fattura, Ricevuta sanitaria, Bolletta) with their `Importo`, and each row either names the movement that pays it or offers the search that finds one. The pick is always yours, and the link keeps the title as it was. `AMONHEN_PAPERLESS_URL` and `AMONHEN_PAPERLESS_TOKEN` are what let the app ask|
+|Import a shop receipt|`POST /api/receipts` with the body the extraction builds (desiderata 5.19, `docs/receipts.md`): the lines in euro, the subtotal they have to sum to, and the Paperless id of the photo. A 422 means the arithmetic does not add up and nothing was written; a 409 is a receipt already here. The known sigle come from `GET /api/product-aliases`, and a new one is written with `POST /api/product-aliases` once a person has said what it is|
 |See the portfolio|**Portafoglio** (under *Gestione*): read only but for a month's unit value the page did not give — figures enter through `portfolio-sync` (Paperless, the class's page on Borsa Italiana, the snapshots). Declare what is held once with `instrument-add`, load an ETF's past closes once with `prices-load`. While the documents of an ETF or the fund are not there yet, `position-open` declares what it held on a date; the documents up to it are reconciled against it, and `position-open --retire` hands it back to them when they explain it all (`docs/investments.md`). The broker is read from its documents, never through a session|
 |Build the image with the private parser|`PAYSLIP_PARSER_TOKEN` (read access to `payslip-parser`) in the environment for a local build, the repository secret of the same name for CI: it is mounted for one command and lands in no layer (`docs/operations.md`)|
 |See what a category usually takes|**Statistiche**: the median and the mean over 6, 12 or 24 complete months; the **Budget** row says *di solito*, the median of the six before that month|

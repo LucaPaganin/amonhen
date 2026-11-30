@@ -1,0 +1,302 @@
+"""The shop receipts (desiderata 5.19): the sigle, the lines, the movement that paid them.
+
+Two writes and two reads. A sigla maps to a product once, and the alias table is
+what an import reads before proposing anything. A receipt is validated here,
+against its own subtotal, before a single row is written: the figures arrive from
+a photo, and the arithmetic is the only thing that says whether the photo was read
+right. The movement that paid it is written only when the amount and the day leave
+exactly one candidate; two candidates come back in the answer and stay a person's
+choice.
+"""
+from __future__ import annotations
+
+from decimal import Decimal
+
+from fastapi import APIRouter, HTTPException
+
+from amonhen.api.context import AppContext
+from amonhen.api.schemas import ProductAliasRequest, ReceiptRequest
+from amonhen.core.receipts import (
+    MATCH_AFTER_DAYS,
+    MATCH_BEFORE_DAYS,
+    euro,
+    receipt_day,
+    validation_problem,
+)
+from amonhen.ledger import Ledger
+from amonhen.ledger.receipts import DuplicateReceipt, RecordedReceipt
+from amonhen.models import (
+    ReceiptDiscount,
+    ReceiptDraft,
+    ReceiptItem,
+    ReceiptStore,
+    format_decimal,
+)
+
+
+def build(ctx: AppContext) -> APIRouter:
+    router = APIRouter()
+    ledger_scope = ctx.ledger_scope
+
+    @router.get("/api/product-aliases")
+    def product_aliases() -> dict:
+        """Every sigla the ledger already reads, with the product and its category."""
+        with ledger_scope() as ledger:
+            return {
+                "aliases": [
+                    {
+                        "raw_description": row["raw_description"],
+                        "product": row["product"],
+                        "category": row["category"],
+                        "created_at": row["created_at"],
+                    }
+                    for row in ledger.product_aliases()
+                ]
+            }
+
+    @router.post("/api/product-aliases", status_code=201)
+    def write_product_alias(body: ProductAliasRequest) -> dict:
+        """Map a printed description to a product of an existing category.
+
+        The category must exist: a typo would otherwise create a category nobody
+        asked for, and the spending would land under it.
+        """
+        with ledger_scope() as ledger:
+            category = ledger.find_account(name=body.category.strip())
+            if category is None or category["type"] != "category":
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"nessuna categoria {body.category.strip()!r}",
+                )
+            ledger.set_product_alias(
+                body.raw_description,
+                product=body.product,
+                category_id=category["id"],
+                created_at=ctx.clock.now().isoformat(timespec="seconds"),
+            )
+            row = ledger.product_alias(body.raw_description)
+        return {
+            "raw_description": row["raw_description"],
+            "product": row["product"],
+            "category": row["category"],
+        }
+
+    @router.post("/api/receipts", status_code=201)
+    def create_receipt(body: ReceiptRequest) -> dict:
+        """Validate the receipt, then write it with its lines and its paper.
+
+        The validation runs before the write, so a receipt that does not add up
+        leaves nothing behind: not a row, not a line, not a Paperless id.
+        """
+        draft = _draft(body)
+        problem = validation_problem(draft.subtotal, draft.items)
+        if problem is not None:
+            raise HTTPException(status_code=422, detail=problem)
+        created_at = ctx.clock.now().isoformat(timespec="seconds")
+        with ledger_scope() as ledger:
+            try:
+                recorded = ledger.record_receipt(
+                    draft,
+                    paperless_document_id=body.paperless_document_id,
+                    created_at=created_at,
+                )
+            except DuplicateReceipt as duplicate:
+                paperless = duplicate.paperless_document_id
+                where = f", documento Paperless {paperless}" if paperless else ""
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"lo scontrino è già importato (id {duplicate.receipt_id}{where})",
+                ) from duplicate
+            return _payload(ledger, recorded.id)
+
+    @router.get("/api/receipts/{receipt_id}")
+    def read_receipt(receipt_id: int) -> dict:
+        """One receipt with its lines, its discounts and the movement that paid it."""
+        with ledger_scope() as ledger:
+            return _payload(ledger, receipt_id)
+
+    return router
+
+
+def _payload(ledger: Ledger, receipt_id: int) -> dict:
+    """A receipt as the import reads it back: the paper, the lines, and who paid."""
+    row = ledger.receipt(receipt_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"nessuno scontrino {receipt_id}")
+    discounts = ledger.receipt_discounts(receipt_id)
+    items = ledger.receipt_items(receipt_id)
+    saved = sum(
+        (Decimal(discount["amount"]) for lines in discounts.values() for discount in lines),
+        Decimal("0.00"),
+    )
+    return {
+        "id": row["id"],
+        "store": {
+            "name": row["store_name"],
+            "address": row["store_address"],
+            "vat_number": row["store_vat"],
+        },
+        "datetime": row["purchased_at"],
+        "subtotal": row["subtotal"],
+        "total": row["total"],
+        # What the discounts took off, positive: the saving a person reads.
+        "saved": format_decimal(-saved),
+        "paperless_document_id": row["paperless_document_id"],
+        "created_at": row["created_at"],
+        "items": [
+            {
+                "line": item["line_no"],
+                "raw_description": item["raw_description"],
+                "product": item["product"],
+                "category": item["category"],
+                "quantity": item["quantity"],
+                "unit_price": item["unit_price"],
+                "line_total": item["line_total"],
+                "vat_code": item["vat_code"],
+                "not_for_sale": bool(item["not_for_sale"]),
+                "discounts": [
+                    {"amount": d["amount"], "percent": d["percent"], "type": d["kind"]}
+                    for d in discounts.get(item["id"], [])
+                ],
+            }
+            for item in items
+        ],
+        "movement": (
+            {
+                "id": row["transaction_id"],
+                "date": row["movement_date"],
+                "amount": row["movement_amount"],
+                "description": row["movement_description"],
+                "account": row["movement_account"],
+            }
+            if row["transaction_id"] is not None
+            else None
+        ),
+        "match": _match(ledger, row),
+    }
+
+
+def _match(ledger: Ledger, row) -> dict:
+    """How the receipt stands with the movement that paid it, in words for a report.
+
+    The candidates are read again rather than remembered: what matters to the
+    person looking now is which movements the ledger would offer today.
+    """
+    window = f"da {MATCH_BEFORE_DAYS} giorni prima a {MATCH_AFTER_DAYS} giorni dopo"
+    if row["transaction_id"] is not None:
+        day = row["movement_date"] or ""
+        return {
+            "status": "linked",
+            "text": f"collegato al movimento del {_italian_day(day)}",
+            "candidates": [],
+        }
+    day = receipt_day(row["purchased_at"])
+    if day is None:
+        return {
+            "status": "undated",
+            "text": "la data dello scontrino non è stata letta: nessun movimento cercato",
+            "candidates": [],
+        }
+    total = abs(Decimal(row["total"] or row["subtotal"]))
+    candidates = [
+        {
+            "id": candidate["id"],
+            "date": candidate["date"],
+            "amount": candidate["amount"],
+            "description": candidate["description"],
+            "account": candidate["account"],
+        }
+        for candidate in ledger.receipt_payment_candidates(day=day, total=total)
+    ]
+    if len(candidates) > 1:
+        return {
+            "status": "ambiguous",
+            "text": (
+                f"{len(candidates)} movimenti con questo importo {window}: "
+                "la scelta è di una persona"
+            ),
+            "candidates": candidates,
+        }
+    if candidates:
+        return {
+            "status": "candidate",
+            "text": (
+                f"un solo movimento con questo importo {window}, non collegato: "
+                "arrivato dopo lo scontrino"
+            ),
+            "candidates": candidates,
+        }
+    return {
+        "status": "none",
+        "text": f"nessun movimento con questo importo {window}",
+        "candidates": [],
+    }
+
+
+def _draft(body: ReceiptRequest) -> ReceiptDraft:
+    """The request as the domain type, refusing what cannot be stored honestly."""
+    name = body.store.name.strip()
+    if not name:
+        raise ValueError("lo scontrino vuole il negozio")
+    if not body.items:
+        raise ValueError("lo scontrino non ha righe")
+    purchased_at = (body.datetime or "").strip() or None
+    if purchased_at is not None and receipt_day(purchased_at) is None:
+        raise ValueError(f"data dello scontrino illeggibile: {purchased_at!r}")
+
+    items: list[ReceiptItem] = []
+    for position, line in enumerate(body.items, start=1):
+        description = line.raw_description.strip()
+        label = f"riga {position}" + (f" ({description})" if description else "")
+        if not description:
+            raise ValueError(f"riga {position}: manca la descrizione stampata")
+        quantity = euro(line.quantity, f"{label}: quantità")
+        if quantity is None or quantity <= 0:
+            raise ValueError(f"{label}: la quantità deve essere positiva")
+        discounts: list[ReceiptDiscount] = []
+        for discount in line.discounts:
+            amount = euro(discount.amount, f"{label}: sconto")
+            if amount is not None and amount > 0:
+                raise ValueError(f"{label}: uno sconto si scrive negativo")
+            discounts.append(
+                ReceiptDiscount(
+                    amount=amount,
+                    percent=euro(discount.percent, f"{label}: percentuale"),
+                    kind=discount.type,
+                )
+            )
+        items.append(
+            ReceiptItem(
+                raw_description=description,
+                line_total=euro(line.line_total, f"{label}: totale riga"),
+                quantity=quantity,
+                unit_price=euro(line.unit_price, f"{label}: prezzo unitario"),
+                vat_code=(line.vat_code or "").strip() or None,
+                not_for_sale=line.not_for_sale,
+                discounts=tuple(discounts),
+            )
+        )
+
+    subtotal = euro(body.subtotal, "subtotale")
+    if subtotal is None:
+        raise ValueError("lo scontrino vuole il subtotale")
+    return ReceiptDraft(
+        store=ReceiptStore(
+            name=name,
+            address=(body.store.address or "").strip() or None,
+            vat_number=(body.store.vat_number or "").strip() or None,
+        ),
+        subtotal=subtotal,
+        total=euro(body.total, "totale"),
+        purchased_at=purchased_at,
+        items=tuple(items),
+    )
+
+
+def _italian_day(day: str) -> str:
+    """A stored `YYYY-MM-DD` the way the app writes a date in a sentence."""
+    parts = day[:10].split("-")
+    if len(parts) != 3:
+        return day
+    year, month, number = parts
+    return f"{number}/{month}/{year}"

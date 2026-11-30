@@ -363,3 +363,50 @@ class OfflineQueueRequest(BaseModel):
     format: int
     operations: list[OfflineOperationRequest]
     resolutions: list[OfflineResolutionRequest] = Field(default_factory=list)
+
+
+class ReceiptStoreBody(BaseModel):
+    """Who issued the receipt, as the paper prints it."""
+
+    name: str
+    address: str | None = None
+    vat_number: str | None = None
+
+
+class ReceiptDiscountBody(BaseModel):
+    """A discount printed under a line: negative, with the percent when the paper wrote one."""
+
+    amount: float
+    percent: float | None = None
+    type: Literal["soci", "clienti", "promo", "altro"] = "altro"
+
+
+class ReceiptItemBody(BaseModel):
+    """One line of the receipt, with the description verbatim and the money in euro."""
+
+    raw_description: str
+    quantity: float = 1
+    unit_price: float | None = None
+    line_total: float
+    vat_code: str | None = None
+    not_for_sale: bool = False
+    discounts: list[ReceiptDiscountBody] = Field(default_factory=list)
+
+
+class ReceiptRequest(BaseModel):
+    """A receipt read from its photo (desiderata 5.19): what the ledger validates and stores."""
+
+    store: ReceiptStoreBody
+    datetime: str | None = None
+    subtotal: float
+    total: float | None = None
+    paperless_document_id: int | None = None
+    items: list[ReceiptItemBody]
+
+
+class ProductAliasRequest(BaseModel):
+    """One printed description read as a product of a category."""
+
+    raw_description: str
+    product: str
+    category: str

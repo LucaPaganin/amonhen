@@ -1,0 +1,315 @@
+"""The shop receipts (desiderata 5.19): the lines, the products behind their sigle, the payment.
+
+A receipt is kept as the paper printed it — the description of every line verbatim,
+the money in euro — because the point of keeping it is to read it again. What the
+ledger adds on top is the alias table: a sigla becomes a product once, and every
+later receipt of the same shop reads the same way without asking anyone.
+
+The movement that paid a receipt is chosen only when the amount and the day leave
+exactly one candidate. Two candidates are a choice, and a choice is a person's:
+the receipt is written with no movement and the answer carries the candidates.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import sqlite3
+from dataclasses import dataclass
+
+from amonhen.core.receipts import MATCH_AFTER_DAYS, MATCH_BEFORE_DAYS, receipt_day
+from amonhen.db import deferred_commits
+from amonhen.models import ReceiptDraft, format_decimal
+
+
+class DuplicateReceipt(Exception):
+    """The ledger already holds this receipt: the caller answers 409, it does not write."""
+
+    def __init__(self, receipt_id: int, paperless_document_id: int | None) -> None:
+        super().__init__(f"lo scontrino è già importato (id {receipt_id})")
+        self.receipt_id = receipt_id
+        self.paperless_document_id = paperless_document_id
+
+
+@dataclass(frozen=True)
+class RecordedReceipt:
+    """What writing a receipt found: the movement that paid it, or the candidates."""
+
+    id: int
+    match: str
+    """`linked` (one movement, written), `ambiguous` (several, none written),
+    `none` (nothing with that amount in the window) or `undated` (no date to look around)."""
+
+    transaction: sqlite3.Row | None = None
+    candidates: tuple[sqlite3.Row, ...] = ()
+
+
+class ReceiptsMixin:
+    """One part of `Ledger`: the receipts of the shops and the sigle they print."""
+
+    conn: sqlite3.Connection
+
+    # -- the sigle ---------------------------------------------------------
+
+    def product_aliases(self) -> list[sqlite3.Row]:
+        """Every sigla the ledger already reads, with the product and its category."""
+        return self.conn.execute(
+            """SELECT a.raw_description, p.name AS product, c.name AS category, a.created_at
+               FROM product_alias a
+               JOIN product p ON p.id = a.product_id
+               LEFT JOIN accounts c ON c.id = p.category_id
+               ORDER BY a.key"""
+        ).fetchall()
+
+    def product_alias(self, raw_description: str) -> sqlite3.Row | None:
+        """The product one printed description reads as, if the ledger already knows it."""
+        return self.conn.execute(
+            """SELECT a.raw_description, p.name AS product, c.name AS category
+               FROM product_alias a
+               JOIN product p ON p.id = a.product_id
+               LEFT JOIN accounts c ON c.id = p.category_id
+               WHERE a.key = ?""",
+            (_alias_key(raw_description),),
+        ).fetchone()
+
+    def set_product_alias(
+        self, raw_description: str, *, product: str, category_id: int, created_at: str,
+    ) -> None:
+        """Map one printed description to one product, replacing what that sigla read before.
+
+        The product is created on first sight and shared afterwards: two sigle of the
+        same thing ("LATTE PS 1L" and "LATTE PS 1L GR") are two aliases of one product,
+        which is the whole point of normalizing them.
+        """
+        raw = raw_description.strip()
+        name = product.strip()
+        if not raw or not name:
+            raise ValueError("un alias vuole la sigla stampata e il prodotto")
+        with self.conn:
+            product_id = self._product_id(name, category_id)
+            self.conn.execute(
+                """INSERT INTO product_alias (key, raw_description, product_id, created_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT (key) DO UPDATE SET
+                       raw_description = excluded.raw_description,
+                       product_id = excluded.product_id""",
+                (_alias_key(raw), raw, product_id, created_at),
+            )
+
+    # -- the receipts ------------------------------------------------------
+
+    def receipt_duplicate(
+        self, *, store_name: str, purchased_at: str | None, subtotal,
+    ) -> sqlite3.Row | None:
+        """The receipt already here with the same shop, moment and subtotal.
+
+        The shop is compared without case or surrounding blanks, and the moment
+        includes the hour: one shop issues two receipts of the same amount on two
+        days, and another shop does on the same day. A receipt whose moment could
+        not be read compares only with the other undated ones.
+        """
+        return self.conn.execute(
+            """SELECT id, paperless_document_id FROM receipt
+               WHERE lower(trim(store_name)) = lower(trim(?))
+                 AND purchased_at IS ?
+                 AND subtotal = ?
+               ORDER BY id LIMIT 1""",
+            (store_name, purchased_at, format_decimal(subtotal)),
+        ).fetchone()
+
+    def receipt_payment_candidates(self, *, day: dt.date, total) -> list[sqlite3.Row]:
+        """The movements that may have paid a receipt of this amount on this day.
+
+        Only money that left an account counts, a leg of a transfer is not a
+        purchase, and a movement already claimed by another receipt is spoken for.
+        """
+        rows = self.conn.execute(
+            """SELECT t.id, t.date, t.amount, t.description, a.name AS account
+               FROM transactions t JOIN accounts a ON a.id = t.account_id
+               WHERE CAST(t.amount AS REAL) < 0
+                 AND t.date BETWEEN ? AND ?
+                 AND t.id NOT IN (SELECT leg_a FROM transfer_links)
+                 AND t.id NOT IN (SELECT leg_b FROM transfer_links)
+                 AND t.id NOT IN (SELECT transaction_id FROM receipt
+                                  WHERE transaction_id IS NOT NULL)
+               ORDER BY t.date, t.id""",
+            (
+                (day - dt.timedelta(days=MATCH_BEFORE_DAYS)).isoformat(),
+                (day + dt.timedelta(days=MATCH_AFTER_DAYS)).isoformat(),
+            ),
+        ).fetchall()
+        wanted = abs(_cents(total) or 0)
+        return [row for row in rows if abs(_cents(row["amount"]) or 0) == wanted]
+
+    def record_receipt(
+        self, draft: ReceiptDraft, *, paperless_document_id: int | None, created_at: str,
+    ) -> RecordedReceipt:
+        """Write a receipt whole, then look for the movement that paid it.
+
+        The write comes first and the choice second: a receipt with no movement is
+        still a receipt, and a person may link one later. A duplicate writes nothing
+        and raises `DuplicateReceipt` with the id of the receipt already here.
+        """
+        duplicate = self.receipt_duplicate(
+            store_name=draft.store.name, purchased_at=draft.purchased_at,
+            subtotal=draft.subtotal,
+        )
+        if duplicate is not None:
+            raise DuplicateReceipt(int(duplicate["id"]), duplicate["paperless_document_id"])
+
+        with deferred_commits(self.conn):
+            receipt_id = self._insert_receipt(
+                draft, paperless_document_id=paperless_document_id, created_at=created_at
+            )
+            day = receipt_day(draft.purchased_at)
+            paid = abs(draft.total if draft.total is not None else draft.subtotal)
+            if day is None:
+                return RecordedReceipt(id=receipt_id, match="undated")
+            candidates = self.receipt_payment_candidates(day=day, total=paid)
+            if len(candidates) != 1:
+                return RecordedReceipt(
+                    id=receipt_id,
+                    match="ambiguous" if candidates else "none",
+                    candidates=tuple(candidates),
+                )
+            movement = candidates[0]
+            with self.conn:
+                self.conn.execute(
+                    "UPDATE receipt SET transaction_id = ? WHERE id = ?",
+                    (movement["id"], receipt_id),
+                )
+            return RecordedReceipt(id=receipt_id, match="linked", transaction=movement)
+
+    def receipt(self, receipt_id: int) -> sqlite3.Row | None:
+        return self.conn.execute(
+            """SELECT r.id, r.store_name, r.store_address, r.store_vat, r.purchased_at,
+                      r.subtotal, r.total, r.transaction_id, r.paperless_document_id,
+                      r.created_at, t.date AS movement_date, t.amount AS movement_amount,
+                      t.description AS movement_description, a.name AS movement_account
+               FROM receipt r
+               LEFT JOIN transactions t ON t.id = r.transaction_id
+               LEFT JOIN accounts a ON a.id = t.account_id
+               WHERE r.id = ?""",
+            (receipt_id,),
+        ).fetchone()
+
+    def receipt_items(self, receipt_id: int) -> list[sqlite3.Row]:
+        """The lines in the order the paper printed them, with the product each one reads as."""
+        return self.conn.execute(
+            """SELECT i.id, i.line_no, i.raw_description, i.quantity, i.unit_price,
+                      i.line_total, i.vat_code, i.not_for_sale,
+                      p.name AS product, c.name AS category
+               FROM receipt_item i
+               LEFT JOIN product p ON p.id = i.product_id
+               LEFT JOIN accounts c ON c.id = p.category_id
+               WHERE i.receipt_id = ?
+               ORDER BY i.line_no""",
+            (receipt_id,),
+        ).fetchall()
+
+    def receipt_discounts(self, receipt_id: int) -> dict[int, list[sqlite3.Row]]:
+        """The discounts of one receipt, grouped by the line they hang on."""
+        rows = self.conn.execute(
+            """SELECT d.item_id, d.amount, d.percent, d.kind
+               FROM receipt_discount d JOIN receipt_item i ON i.id = d.item_id
+               WHERE i.receipt_id = ?
+               ORDER BY d.item_id, d.id""",
+            (receipt_id,),
+        ).fetchall()
+        grouped: dict[int, list[sqlite3.Row]] = {}
+        for row in rows:
+            grouped.setdefault(row["item_id"], []).append(row)
+        return grouped
+
+    # -- private helpers ---------------------------------------------------
+
+    def _product_of_line(self, raw_description: str) -> int | None:
+        """The product a printed line reads as, when an alias says: what the line keeps.
+
+        The alias is read at import time, so a line imported before its sigla was
+        known stays without a product until the table learns it. That is the truth:
+        the receipt says what the paper said, and the product is what a person said.
+        """
+        found = self.conn.execute(
+            "SELECT product_id FROM product_alias WHERE key = ?", (_alias_key(raw_description),)
+        ).fetchone()
+        return int(found["product_id"]) if found is not None else None
+
+    def _product_id(self, name: str, category_id: int) -> int:
+        """The product's id, created on first sight; the first spelling of a name is kept.
+
+        `prodotto` and `Prodotto` are one product: a capital letter at the start of a
+        sigla would otherwise split the totals of the shop in two.
+        """
+        found = self.conn.execute(
+            "SELECT id FROM product WHERE lower(name) = lower(?)", (name,)
+        ).fetchone()
+        if found is not None:
+            self.conn.execute(
+                "UPDATE product SET category_id = ? WHERE id = ?", (category_id, found["id"])
+            )
+            return int(found["id"])
+        created = self.conn.execute(
+            "INSERT INTO product (name, category_id) VALUES (?, ?)", (name, category_id)
+        )
+        return int(created.lastrowid)
+
+    def _insert_receipt(
+        self, draft: ReceiptDraft, *, paperless_document_id: int | None, created_at: str,
+    ) -> int:
+        created = self.conn.execute(
+            """INSERT INTO receipt
+                   (store_name, store_address, store_vat, purchased_at, subtotal, total,
+                    paperless_document_id, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                draft.store.name.strip(),
+                (draft.store.address or "").strip() or None,
+                (draft.store.vat_number or "").strip() or None,
+                draft.purchased_at,
+                format_decimal(draft.subtotal),
+                format_decimal(draft.total) if draft.total is not None else None,
+                paperless_document_id,
+                created_at,
+            ),
+        )
+        receipt_id = int(created.lastrowid)
+        for line_no, item in enumerate(draft.items, start=1):
+            inserted = self.conn.execute(
+                """INSERT INTO receipt_item
+                       (receipt_id, line_no, raw_description, product_id, quantity, unit_price,
+                        line_total, vat_code, not_for_sale)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    receipt_id, line_no, item.raw_description,
+                    self._product_of_line(item.raw_description),
+                    format_decimal(item.quantity),
+                    format_decimal(item.unit_price) if item.unit_price is not None else None,
+                    format_decimal(item.line_total), item.vat_code, int(item.not_for_sale),
+                ),
+            )
+            item_id = int(inserted.lastrowid)
+            for discount in item.discounts:
+                self.conn.execute(
+                    """INSERT INTO receipt_discount (item_id, amount, percent, kind)
+                       VALUES (?, ?, ?, ?)""",
+                    (
+                        item_id, format_decimal(discount.amount),
+                        format_decimal(discount.percent) if discount.percent is not None else None,
+                        discount.kind,
+                    ),
+                )
+        return receipt_id
+
+
+def _alias_key(raw_description: str) -> str:
+    """How a printed description is compared: no case, no leading or trailing blanks."""
+    return raw_description.strip().lower()
+
+
+def _cents(value) -> int | None:
+    """An amount as whole cents, from the text the ledger stores."""
+    if value is None or value == "":
+        return None
+    try:
+        return int(round(float(str(value).replace(",", ".")) * 100))
+    except ValueError:
+        return None

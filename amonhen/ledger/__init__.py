@@ -62,6 +62,7 @@ from amonhen.ledger.deletions import DeletionsMixin
 from amonhen.ledger.ingest import IngestMixin
 from amonhen.ledger.planning import PlanningMixin
 from amonhen.ledger.portfolio import PortfolioMixin
+from amonhen.ledger.receipts import ReceiptsMixin
 from amonhen.ledger.tracking import TrackingMixin
 from amonhen.ledger.transfer_legs import TransferLegsMixin
 
@@ -77,6 +78,7 @@ class Ledger(
     PortfolioMixin,
     TrackingMixin,
     DocumentsMixin,
+    ReceiptsMixin,
 ):
     """The one object every caller holds: each part keeps its sub-domain, and they
     share the connection and call each other through `self`."""
