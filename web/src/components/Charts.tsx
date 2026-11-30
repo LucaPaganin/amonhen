@@ -11,6 +11,9 @@ import {
   Bar,
   BarChart,
   Cell,
+  Legend,
+  Line,
+  LineChart,
   Pie,
   PieChart,
   ReferenceLine,
@@ -25,6 +28,9 @@ import { formatAmount, formatDate, formatMonth, toAmount } from "../format";
 import type {
   CategorySpend,
   CategoryStatistics,
+  ChartGranularity,
+  ChartMetric,
+  ChartPayload,
   MonthlyFlow,
   NetWorthPoint,
   SeriesStatistics,
@@ -80,10 +86,12 @@ function shortMonth(month: string): string {
   return Number.isNaN(date.getTime()) ? month : date.toLocaleDateString("it-IT", { month: "short" });
 }
 
+/** The bucket under the pointer: a month by name, a day by its date. */
 function labelFrom(payload: unknown, key: string): string {
   const rows = payload as Array<{ payload?: Record<string, string> }> | undefined;
   const value = rows?.[0]?.payload?.[key];
-  return value ? (key === "month" ? formatMonth(value) : formatDate(value)) : "";
+  if (!value) return "";
+  return value.length === 7 ? formatMonth(value) : formatDate(value);
 }
 
 interface SpendingPieProps {
@@ -493,6 +501,127 @@ export function MedianMeanChart({ categories }: { categories: CategoryStatistics
             isAnimationActive={false}
           />
         </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** How many series a custom chart can colour before the eye gives up. */
+const CUSTOM_SERIES = 9;
+
+/** The name a series is drawn under: the total has none of its own. */
+function seriesLabel(name: string, metric: ChartMetric): string {
+  if (name !== "") return name;
+  return { spending: "Spese", income: "Entrate", net: "Netto", liquidity: "Liquidità" }[metric];
+}
+
+/** A bucket as it reads: a month by name, a day or a week by its date. */
+export function bucketLabel(key: string, granularity: ChartGranularity): string {
+  return granularity === "month" ? shortMonth(key) : formatDate(key);
+}
+
+export type CustomChartKind = "line" | "bar" | "area";
+
+/**
+ * Desiderata 5.21: the series the server already summed, drawn as asked.
+ *
+ * Every series arrives from the API with its own values and its own total, so
+ * this component chooses colours and shapes and nothing else: a chart can never
+ * disagree with the numbers printed beside it. `Altre` is the grey one, because
+ * it is not a thing — it is what did not fit.
+ */
+export function CustomChart({ payload, kind }: { payload: ChartPayload; kind: CustomChartKind }) {
+  const data = payload.buckets.map((key, index) => {
+    const row: Record<string, string | number | null> = {
+      key,
+      label: bucketLabel(key, payload.granularity),
+    };
+    for (const series of payload.series) {
+      const value = series.values[index];
+      row[seriesLabel(series.name, payload.metric)] = value === null ? null : toAmount(value);
+    }
+    return row;
+  });
+  const names = payload.series
+    .slice(0, CUSTOM_SERIES)
+    .map((series) => seriesLabel(series.name, payload.metric));
+  const colour = (index: number, name: string) =>
+    name.startsWith("Altre ") ? OTHERS_FILL : `url(#custom-${index})`;
+  const line = (index: number, name: string) =>
+    name.startsWith("Altre ") ? OTHERS_FILL : SLICES[index % SLICES.length][1];
+
+  const axes = (
+    <>
+      <XAxis dataKey="label" {...AXIS} interval="preserveStartEnd" />
+      <YAxis {...AXIS} tickFormatter={compact} width={58} />
+      <Tooltip
+        contentStyle={TOOLTIP}
+        itemStyle={{ color: "var(--text)" }}
+        formatter={money}
+        labelFormatter={(_label, rows) => labelFrom(rows, "key")}
+        cursor={kind === "line" ? { stroke: "var(--fill-3)" } : CURSOR}
+      />
+      <Legend wrapperStyle={{ fontSize: "12px", color: "var(--muted)" }} />
+    </>
+  );
+
+  return (
+    <div className="chart chart--tall">
+      <ResponsiveContainer width="100%" height="100%">
+        {kind === "bar" ? (
+          <BarChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+            <defs>
+              {names.map((_name, index) => sliceGradient(`custom-${index}`, index, false))}
+            </defs>
+            {axes}
+            {names.map((name, index) => (
+              <Bar
+                key={name}
+                dataKey={name}
+                fill={colour(index, name)}
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={false}
+              />
+            ))}
+          </BarChart>
+        ) : kind === "area" ? (
+          <AreaChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+            <defs>
+              {names.map((_name, index) => sliceGradient(`custom-${index}`, index))}
+            </defs>
+            {axes}
+            {names.map((name, index) => (
+              <Area
+                key={name}
+                type="monotone"
+                dataKey={name}
+                stroke={line(index, name)}
+                strokeWidth={2}
+                fill={colour(index, name)}
+                fillOpacity={0.25}
+                dot={false}
+                isAnimationActive={false}
+                connectNulls
+              />
+            ))}
+          </AreaChart>
+        ) : (
+          <LineChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+            {axes}
+            {names.map((name, index) => (
+              <Line
+                key={name}
+                type="monotone"
+                dataKey={name}
+                stroke={line(index, name)}
+                strokeWidth={2}
+                dot={{ r: 2.5, strokeWidth: 0, fill: line(index, name) }}
+                isAnimationActive={false}
+                connectNulls
+              />
+            ))}
+          </LineChart>
+        )}
       </ResponsiveContainer>
     </div>
   );

@@ -1209,3 +1209,50 @@ export interface PaymentCandidatePage {
   items: PaymentCandidate[];
   total: number;
 }
+
+/** Desiderata 5.21: a chart built by choosing a lens, and the views that keep one. */
+export type ChartMetric = "spending" | "income" | "net" | "liquidity";
+export type ChartGrouping = "total" | "category" | "account" | "tag";
+export type ChartGranularity = "day" | "week" | "month";
+
+/** The lens: what is drawn, in what buckets, over which period, with which filter. */
+export interface ChartSpec {
+  metric: ChartMetric;
+  grouping: ChartGrouping;
+  granularity: ChartGranularity;
+  from: string;
+  to: string;
+  accounts: string[];
+  categories: string[];
+  tags: string[];
+}
+
+export interface ChartSeries {
+  name: string;
+  /** Null is a bucket nobody observed: a liquidity before its first balance. */
+  values: Array<string | null>;
+  total: string;
+}
+
+export interface ChartPayload {
+  metric: ChartMetric;
+  grouping: ChartGrouping;
+  granularity: ChartGranularity;
+  period: { from: string; to: string; days: number; text: string };
+  applied: { accounts: string[]; categories: string[]; tags: string[] };
+  buckets: string[];
+  /** Where the ledger's data really starts, when it is later than `period.from`. */
+  covered: { first: string | null };
+  series: ChartSeries[];
+  /** How many series were summed into the last one. */
+  collapsed: number;
+  /** A tag is not a partition: two tags on one movement count twice. */
+  overlapping: boolean;
+}
+
+export interface SavedChart {
+  id: number;
+  name: string;
+  spec: ChartSpec;
+  created_at: string;
+}

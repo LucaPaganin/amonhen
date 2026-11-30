@@ -77,5 +77,9 @@ from __future__ import annotations
 # scontrini in one page, each row carrying `kind`, `date`, `issuer`, `receipt_id`.
 # 51 is the spend by product (desiderata 5.20): `GET /api/receipt-items`, whose rows
 # carry `unit_price`, `change` and the month series, and whose `period.text` says
-# which days the figures were read from.
-API_VERSION = 51
+# which days the figures were read from. 52 is the other half of a transfer
+# written by hand: `POST /api/transfers/mirror`, for a movement towards an own
+# account that reports no movements of its own. 53 is the charts built by hand
+# (desiderata 5.21): `GET /api/charts`, whose buckets, series and `period.text`
+# are the whole answer, and the saved views under `/api/charts/views`.
+API_VERSION = 53

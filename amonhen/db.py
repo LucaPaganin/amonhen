@@ -531,6 +531,16 @@ CREATE TABLE IF NOT EXISTS service_payments (
     service_id INTEGER NOT NULL REFERENCES services(id),
     by_rule INTEGER NOT NULL DEFAULT 0
 );
+
+-- Un grafico salvato: un nome e la lente con cui è stato costruito, così si
+-- riapre uguale. La spec è JSON: è la stessa che accetta `/api/charts`, e
+-- cambiarla non tocca il ledger.
+CREATE TABLE IF NOT EXISTS chart_views (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    spec TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 
 # Columns added after the first release. A single-user local ledger does not

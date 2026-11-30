@@ -1647,6 +1647,14 @@ button.txn:active {
   font-weight: 700;
 }
 
+/* What naming a destination will do, said before it happens. */
+.sheet__new-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
 .sheet__new-row {
   display: flex;
   gap: 8px;
@@ -4444,4 +4452,67 @@ button.txn:active {
   stroke-linejoin: round;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
+}
+
+/* I filtri dei grafici: un nome si cerca, e la lista mostra i primi dodici
+   invece di tutte le categorie in fila. */
+.chip-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chip-filter__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chip-filter__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* Le viste salvate: il nome apre la lente, la ✕ la toglie. */
+.views {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.views__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.views__name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--fill-3);
+  border-radius: 14px;
+  background: var(--fill-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.views__name:hover {
+  border-color: var(--accent);
+}
+
+.views__lens {
+  color: var(--muted);
+  font-size: var(--text-sm);
 }

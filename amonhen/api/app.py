@@ -20,6 +20,7 @@ from amonhen.api.routes import (
     accounts,
     budgets,
     categories,
+    charts,
     dashboard,
     imports,
     offline,
@@ -94,6 +95,7 @@ def create_app(
     app.include_router(portfolio.build(ctx))
     app.include_router(services.build(ctx))
     app.include_router(receipts.build(ctx))
+    app.include_router(charts.build(ctx))
     app.include_router(offline.build(ctx))
     _mount_pwa(app, web_dist if web_dist is not None else WEB_DIST)
     return app

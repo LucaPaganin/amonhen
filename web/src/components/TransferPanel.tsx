@@ -99,9 +99,19 @@ export function TransferPanel({ open, transaction, onDone, onClose }: TransferPa
   // twice would read as two accounts.
   const available = [
     ...new Map(
-      [...labels.configured, ...labels.recorded].map((name) => [name.toLocaleLowerCase(), name]),
+      [...labels.configured, ...labels.recorded, ...labels.accounts].map((name) => [
+        name.toLocaleLowerCase(),
+        name,
+      ]),
     ).values(),
   ];
+  // An own account the ledger cannot hear from has no other half to wait for:
+  // naming it writes the opposite movement there and pairs the two, the same
+  // thing a transfer rule does. A virtual destination only records the leg.
+  const ownAccount =
+    labels.accounts.find(
+      (name) => name.toLocaleLowerCase() === destination.trim().toLocaleLowerCase(),
+    ) ?? null;
 
   return (
     <dialog
@@ -210,6 +220,10 @@ export function TransferPanel({ open, transaction, onDone, onClose }: TransferPa
                     event.preventDefault();
                     const name = destination.trim();
                     void run(async () => {
+                      if (ownAccount !== null) {
+                        await api.mirrorTransfer(transaction.id, ownAccount);
+                        return `L'altra metà è scritta su «${ownAccount}» e le due sono abbinate`;
+                      }
                       await api.markPassthrough(transaction.id, name);
                       return `Registrato verso «${name}»: fuori dalle spese e dalle entrate`;
                     });
@@ -235,9 +249,16 @@ export function TransferPanel({ open, transaction, onDone, onClose }: TransferPa
                       ))}
                     </datalist>
                     <button type="submit" className="button" disabled={busy || destination.trim() === ""}>
-                      {busy ? "Registro…" : "Registra"}
+                      {busy ? "Registro…" : ownAccount !== null ? "Scrivi l'altra metà" : "Registra"}
                     </button>
                   </div>
+                  <p className="sheet__new-note">
+                    {ownAccount !== null
+                      ? `«${ownAccount}» è un conto tuo che non manda i movimenti: il ledger scrive l'uscita opposta su quel conto e le abbina, così il denaro si sposta senza contare come spesa.`
+                      : labels.accounts.length > 0
+                        ? `Un conto tuo non collegato (${labels.accounts.join(", ")}) si sceglie dall'elenco: lì il ledger scrive anche l'altra metà.`
+                        : "Il nome diventa un conto virtuale: il movimento esce dalle spese e dalle entrate."}
+                  </p>
                 </form>
 
                 <h3 className="transfer__subtitle">Oppure abbinalo a un altro movimento</h3>

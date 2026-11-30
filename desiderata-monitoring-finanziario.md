@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.59 — novembre 2026
+Versione 1.61 — novembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -125,6 +125,13 @@ periodo, i pezzi, il prezzo unitario e la sua variazione contro il periodo prece
 serie mese per mese e il filtro per categoria. La finestra si sceglie (6, 12, 24 mesi o tutto) e si
 legge in chiaro, e la pagina dice che è solo ciò che passa dalla cassa con lo scontrino: è il carrello,
 non tutta la spesa alimentare.
+1.60 · un giroconto verso un conto proprio non collegato si segna dal movimento anche senza una regola
+(sezione 5.3): il conto si sceglie dall'elenco dei conti che non riportano i propri movimenti, e il
+ledger scrive l'altra metà e le abbina. Prima l'elenco offriva solo le destinazioni virtuali, quindi il
+gesto chiedeva il nome di un conto che esisteva già e una regola per il resto.
+1.61 · i grafici su misura (sezione 5.21): metrica, lente, granularità, periodo e filtri scelti a mano,
+disegnati come linea, barre o area, e salvati come viste. La lente si riapre e ricalcola le cifre di
+oggi; le serie sono al massimo otto e il resto è *Altre*.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -234,6 +241,7 @@ Ogni movimento è composto da N *postings* la cui somma è zero.
 - Ogni link ha un livello di confidenza e resta rivedibile a mano: si conferma, si annulla, si registra una gamba sola verso una destinazione dichiarata (sezione 5.3) e si abbinano due gambe a mano. L'abbinamento manuale accetta solo le coppie che il matcher stesso accetterebbe: conti reali diversi, importi uguali e opposti, nessuna split da perdere. La distanza è l'eccezione: a mano arriva a 7 giorni (`AMONHEN_MANUAL_PAIR_MAX_GAP_DAYS`), perché un prelievo da un borsellino come PayPal può arrivare in banca giorni dopo, e chi sceglie è la prova.
 - Annullare una coppia **rifiuta** il link invece di cancellarlo, così il matcher non la ripropone al sync successivo; annullare una gamba sola la riporta in coda, senza categoria.
 - **Il denaro che non è né spesa né entrata si dichiara.** Una voce di `passthrough` in `accounts.json` nomina una destinazione — il conto virtuale in cui finisce il lato non reale — e i testi che la banca stampa su quei movimenti, con `incoming_only` per le etichette che nominano una persona o una ditta: lo stesso nome vale nelle due direzioni, e il nome di una ditta porterebbe fuori dalla spesa il premio oltre al rimborso. Serve perché i due casi non si riconoscono altrimenti: un conto proprio non collegato non ha una contro-gamba da appaiare, e un accredito da fuori non ha un addebito che lo compensi. Sulla contabilità viva nessuno degli accrediti di un mese di prova ha un addebito di pari importo: quello che hanno in comune è chi li manda, non cosa pagano. Restano quindi fuori dalle entrate e fuori dalle spese, la loro categoria non viene toccata, e restano sul libro col nome della destinazione.
+- **Un conto proprio che non manda i movimenti prende l'altra metà anche a mano.** La regola lo fa per i movimenti che riconosce; per gli altri il gesto sta sul movimento: *Segna come giroconto* offre i conti reali che non riportano la propria metà — quelli creati a mano e i collegati segnati come «non riporta le ricariche» — e nominarne uno scrive l'uscita opposta su quel conto, con la stessa data e la stessa descrizione, e conferma l'abbinamento. Prima l'elenco offriva solo le destinazioni virtuali: un bonifico verso un broker non sincronizzato non aveva né una contro-gamba da appaiare né un nome da scegliere. Il conto collegato che riporta da sé non è nell'elenco perché la sua metà arriva con il sync, e scriverne una seconda conterebbe il denaro due volte; una gamba già giroconto, una split e il conto del movimento stesso sono rifiutati per la stessa ragione — non c'è niente da perdere in silenzio.
 - **Un conto chiuso non si ricostruisce.** La storia parte dal 26 agosto 2025, quando Fineco è stato aperto: il periodo prima resta fuori, e con lui il conto ING chiuso. I bonifici arrivati da ING dopo quella data stanno sul conto virtuale *ING*, quelli di origine non ritrovata da un conto proprio su *Altri conti miei*: non sono né entrate né spese.
 
 ### 5.4 Invariante di correttezza
@@ -545,6 +553,22 @@ Lo scontrino dice anche *cosa* è stato comprato, e molti scontrini dicono come 
 **La lista si cerca e si pagina.** L'ordine è per spesa del periodo, dal più pesante; la ricerca guarda il nome del prodotto e il filtro la categoria che l'alias gli ha dato (sezione 5.19). Ogni riga porta la serie dei mesi con spesa, pezzi e prezzo unitario, e la forma del prezzo si vede come una linea accanto ai numeri: la riga si apre per leggerli uno per uno.
 
 *Fatto quando*: con almeno due mesi di scontrini, un prodotto comprato più volte mostra la sua serie, il prezzo unitario dell'ultima volta e la variazione contro il periodo prima; cercando «latte» resta il latte solo, e nessuna cifra compare senza che la pagina dica da che giorno a che giorno l'ha letta.
+
+### 5.21 Grafici su misura *(costruita)*
+
+Il cruscotto disegna i grafici di una domanda sola, e **Statistiche** legge una categoria per volta. Resta la domanda che nessuna delle due copre: *e se guardassi solo questo conto, queste due categorie, questo tag, mese per mese?* La sezione **Grafici**, sotto *Gestione*, costruisce una serie scegliendo cosa misura, come si divide, ogni quanto e su quale periodo, la disegna come linea, barre o area, e la salva come vista.
+
+**Quattro metriche, e l'aritmetica è quella che c'è già.** *Spese* sono le stesse postings di categoria da cui nascono burn, budget e statistiche: al netto dei rimborsi, con i contributi che le abbassano, e si leggono positive come la colonna *Uscite* del cruscotto. *Entrate* è il denaro entrato nei conti reali, senza le gambe di un giroconto e senza i rimborsi. *Netto* è entrate meno spese. *Liquidità* è l'ultimo saldo che una banca ha dichiarato in quel periodo, portato avanti fino alla dichiarazione successiva: un saldo non si ricostruisce, e dove non è stato osservato resta un vuoto — non uno zero. Nessuna delle quattro somme si fa in virgola mobile: si leggono le righe e si somma in `Decimal`, come ogni altra cifra dell'app.
+
+**Le lenti si accostano a ciò che descrivono.** *Spese* si divide per totale, categoria, conto o tag. *Entrate* per totale o conto: una categoria non descrive il denaro che entra, e un rimborso non è un'entrata. *Netto* e *liquidità* sono una linea sola. I filtri seguono la stessa regola: i **conti** restringono tutto ciò che è di conto (compreso il saldo), **categoria e tag** solo le spese — e la schermata lo dice quando li nasconde. Un filtro si applica nel backend, mai nel browser.
+
+**La granularità è il passo della serie**: il giorno, la settimana che comincia di lunedì, il mese. Cambiarla non cambia il totale del periodo, cambia quanti punti lo dividono. Il periodo sono due date a scelta, dodici mesi di base, dichiarato in chiaro («dal 01/12/2025 al 30/11/2026»); il grafico non inventa un passato che il ledger non copre, quindi comincia dal primo movimento e lo scrive, e non arriva oltre oggi.
+
+**Otto serie si leggono, trenta no.** Quando le voci di una lente sono più di otto, le più piccole si sommano in una riga *Altre N*, grigia come l'altra riga che non è una cosa. Un tag non è una partizione: un movimento con due tag conta in due serie, quindi le serie sommate fanno più del totale, e la schermata lo dichiara. Il totale di ogni serie sul periodo sta accanto al grafico, perché è il numero che il grafico disegna.
+
+**Una vista è la lente, non le cifre.** Salvare una vista scrive il nome e i parametri; riaprirla ricalcola le serie sul ledger di oggi, così una vista vecchia non mostra numeri vecchi con l'aria di essere aggiornata. Salvare di nuovo lo stesso nome sostituisce la lente invece di aggiungerne una, e la risposta dice quale delle due cose è successa. Una vista illeggibile — una metrica che non esiste, una data che non si legge — si rifiuta al salvataggio: un nome che non si può riaprire è un nome che mente.
+
+*Fatto quando*: guardando solo un conto e due categorie si vede la loro serie mese per mese, il totale accanto combacia con quello che dicono i movimenti filtrati allo stesso modo, e la lente si riapre identica il giorno dopo con le cifre di allora.
 
 ## 6. Modello dati minimo
 

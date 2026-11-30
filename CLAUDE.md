@@ -59,7 +59,7 @@ Commands: `sync`, `daemon`, `serve`, `import`, `accounts`, `account-add`,
 |---|---|
 |`amonhen/settings.py`|Paths and tunables, each overridable via `AMONHEN_<NAME>`; loads `.env` first|
 |`amonhen/models.py`|`Account`, `Posting`, `IncomingTransaction`, decimal helpers|
-|`amonhen/db.py`|Schema for accounts, transactions, postings, transfer_links, rules, tags, transaction_tags, budgets, budget_months, budget_items, merchant_suggestions, account_balances, settings, held_transactions, goals, profile_facts, tax_parameters, scenarios, instruments, instrument_trades, pension_contributions, prices, portfolio_snapshots, documents, services, service_sessions, service_payments, product, product_alias, receipt, receipt_item, receipt_discount|
+|`amonhen/db.py`|Schema for accounts, transactions, postings, transfer_links, rules, tags, transaction_tags, budgets, budget_months, budget_items, merchant_suggestions, account_balances, settings, held_transactions, goals, profile_facts, tax_parameters, scenarios, instruments, instrument_trades, pension_contributions, prices, portfolio_snapshots, documents, services, service_sessions, service_payments, product, product_alias, receipt, receipt_item, receipt_discount, chart_views|
 |`amonhen/dedup.py`|`content_hash` fallback identity (whitespace/case normalized)|
 |`amonhen/ledger/`|`Ledger` (`__init__.py`) composes one mixin per sub-domain: `accounts` (accounts, categories, settings), `ingest` (`record`, dedup, pending→booked, held duplicates), `deletions` (the trash), `categorization` (categories of a movement, splits, tags, notes, proposals), `transfer_legs` (pairs, virtual destinations, mirrors), `balances` (the double-entry check, spending, balances, declarations, the opening), `planning` (goals, profile facts, tax years, scenarios — desiderata 5.16), `portfolio` (instruments, trades, the fund's contributions, prices, snapshots), `tracking` (services, sessions, payments — desiderata 5.17), `receipts` (the shop receipts, their lines and the products behind their sigle — desiderata 5.19); `definitions.py` holds the shared SQL fragments, the balance types and the result types, re-exported by `amonhen.ledger`|
 |`amonhen/config.py`|Reads **and writes** `accounts.json`: Enable Banking credentials, accounts and the `passthrough` declarations; `setup_state` answers the first-setup screen for a file that does not exist yet|
@@ -81,9 +81,12 @@ Commands: `sync`, `daemon`, `serve`, `import`, `accounts`, `account-add`,
 |`amonhen/core/tracking.py`|Desiderata 5.17, pure: which event title is a session (`title_matches`), the FIFO `coverage` of the sessions by the payments|
 |`amonhen/services/tracking.py`|`sync_calendars` (incremental with the sync token, one full read when it expired, then the IBAN links), `overview`, `detail`|
 |`amonhen/core/receipts.py`|Desiderata 5.19, pure: the receipt's own arithmetic (`validation_problem`, one cent of tolerance), the euro conversion that refuses a third decimal, and the window where its payment may sit|
+|`amonhen/services/charts.py`|Desiderata 5.21: `build` turns a lens into buckets and series — the spending postings, the income query, their difference, or the observed balances — summing in `Decimal`; `check_spec` refuses a view that cannot be read back|
+|`amonhen/ledger/charts.py`|Desiderata 5.21: the saved views (`chart_views`), a name and its JSON lens, unique by name|
 |`amonhen/ledger/receipts.py`|Desiderata 5.19: the aliases (one product per printed sigla), the duplicate check, the candidate movements, and `record_receipt`, which writes the lines and links the one movement that fits|
 |`amonhen/ports/calendar.py`|`CalendarSource`, `CalendarEvent`, `CalendarChanges`, `CalendarError`, `SyncTokenExpired`|
 |`amonhen/adapters/google_calendar.py`|`GoogleCalendar`: the events of a calendar with a service account, its token signed with PyJWT, pages followed, 410 as `SyncTokenExpired`|
+|`web/src/screens/CustomCharts.tsx`|The *Grafici* section (desiderata 5.21): metric, lens, granularity, period and filters, the chart drawn as line, bars or area, and the saved views|
 |`web/src/screens/Documents.tsx`|The *Documenti* section (desiderata 5.16-bis): the invoices, receipts and bills Paperless holds and the receipts of the ledger in one list, a filter per kind, the search, the rule windows, each row with the payment that justifies it or the search that finds it, and a receipt's lines read-only|
 |`amonhen/services/paperwork.py`|The unified list: `page` merges the receipts of the ledger and the documents of Paperless into one order, `MAX_FETCH` is how deep each source is asked|
 |`amonhen/services/receipt_items.py`|Desiderata 5.20: the receipts folded by product — net spent, pieces, unit price, the change against the previous window of the same length, and the month series (`overview`, `WINDOWS`)|
@@ -196,6 +199,7 @@ change, like the spec.
 |Sync, periods, held duplicates, consents, `accounts.json`, the key, CSV import|`docs/sync-and-banks.md`|
 |Metrics, `LedgerScope`, the dashboard, the statistics, contributions, budgets|`docs/metrics-and-budgets.md`|
 |The shop receipts, product aliases, the movement that pays a receipt, the spend by product|`docs/receipts.md`|
+|The charts built by hand, the metric behind each lens, and the saved views|`docs/charts.md`|
 |Anything in `web/`|`docs/frontend.md`|
 |The image, snapshots, `.env`|`docs/operations.md`|
 
@@ -307,7 +311,7 @@ change, like the spec.
 
 ## Ledger schema
 
-One SQLite file (`amonhen.db`, overridable with `AMONHEN_DB_PATH`), thirty-three tables. The
+One SQLite file (`amonhen.db`, overridable with `AMONHEN_DB_PATH`), thirty-four tables. The
 ledger's shape is the first four, and **a transaction has no category column**: the
 category lives on a posting, which is what makes an internal transfer not spending
 by construction.
@@ -350,6 +354,7 @@ by construction.
 |`service_closures`|3|A session a person closed by hand, with the note that says how and why: out of the balance, taking no payment. A closure with no note is refused, and the row goes with its session|
 |`service_payments`|3|Which movement pays which service; `by_rule` 0 is a link by hand, which no sync undoes, and a movement unlinked by hand is marked in `settings` (`tracking:unlinked:<id>`) so the rule does not link it again. It writes nothing on the movement, and a deleted movement takes its link with it (`ON DELETE CASCADE`)|
 |`settings`|2|Key/value odds and ends (the units a source reported, and the Paperless cursor per kind, live here too)|
+|`chart_views`|4|Desiderata 5.21: a chart saved under a name — `spec` is the JSON lens (`metric`, `grouping`, `granularity`, `from`, `to`, the three filter lists) that `/api/charts` accepts, so reopening it recomputes today's figures. The name is unique: saving it again replaces the lens|
 
 Three shapes wrap the same movement: `IncomingTransaction` (`models.py`, 13 fields)
 is what a source reports before the ledger assigns ids, the balancing posting and
@@ -379,6 +384,7 @@ there are several), `merchant` is the normalized name, and `review_state` /
 |Reset an account|Delete its rows / the database file, then `sync` and `import` again|
 |Re-derive the opening balance|`uv run amonhen balances` then `uv run amonhen anchor`|
 |Check duplicates or gaps|`uv run amonhen validate`, `uv run amonhen balance-check`|
+|Record a transfer to an account that sends no movements|Open the movement and *Segna come giroconto*: the list offers the real accounts that cannot report their own half (added by hand, or `unreported_funding`), and naming one writes the opposite movement there and pairs the two — `POST /api/transfers/mirror` with `{transaction_id, account}`, the same thing a transfer rule does. A virtual destination records the leg alone, and a connected account is refused because its half arrives by itself|
 |Inspect the ledger|`sqlite3 amonhen.db` — accounts, transactions, postings, transfer_links (see *Ledger schema* above)|
 |See the balances behind the net worth|`sqlite3 amonhen.db "select * from account_balances"` — written by `sync`, `balances` and `anchor`|
 |Plan a month|The **Budget** section: *Aggiungi una spesa* with a description and an amount (the category can wait: a rule gives one, or it waits under *Da assegnare* in the *Per voce* view), a category's ceiling under *Per categoria* (*Da questo mese in poi* or *Solo questo mese*; without one, the items are the budget), *Più dettagli* for the full form or a past movement, *Copia dal mese prima*; `uv run amonhen budget <category> <amount> [--from YYYY-MM]` sets a default from the command line|
@@ -390,6 +396,7 @@ there are several), `merchant` is the normalized name, and `review_state` /
 |Import a shop receipt|`POST /api/receipts` with the body the extraction builds (desiderata 5.19, `docs/receipts.md`): the lines in euro, the subtotal they have to sum to, and the Paperless id of the photo. A 422 means the arithmetic does not add up and nothing was written; a 409 is a receipt already here. The known sigle come from `GET /api/product-aliases`, and a new one is written with `POST /api/product-aliases` once a person has said what it is|
 |See the portfolio|**Portafoglio** (under *Gestione*): read only but for a month's unit value the page did not give — figures enter through `portfolio-sync` (Paperless, the class's page on Borsa Italiana, the snapshots). Declare what is held once with `instrument-add`, load an ETF's past closes once with `prices-load`. While the documents of an ETF or the fund are not there yet, `position-open` declares what it held on a date; the documents up to it are reconciled against it, and `position-open --retire` hands it back to them when they explain it all (`docs/investments.md`). The broker is read from its documents, never through a session|
 |Build the image with the private parser|`PAYSLIP_PARSER_TOKEN` (read access to `payslip-parser`) in the environment for a local build, the repository secret of the same name for CI: it is mounted for one command and lands in no layer (`docs/operations.md`)|
+|Draw a chart of my own, and keep the lens|**Grafici** (under *Gestione*, desiderata 5.21): choose what it measures (spese, entrate, netto, liquidità), how it divides (totale, categoria, conto, tag), the granularity (giorno, settimana, mese), the two dates and the filters, then line, bars or area. `GET /api/charts?metric=&grouping=&granularity=&from=&to=&accounts=&categories=&tags=`; a lens is saved with `POST /api/charts/views` (same name replaces it), read back with `GET /api/charts/views` and removed with `DELETE /api/charts/views/{id}`. A saved view is the lens, not the figures: reopening it reads today's ledger|
 |See what a product costs, and whether it is going up|**Spesa per prodotto** (under *Gestione*, desiderata 5.20): the window (6, 12, 24 months or everything), the search and the category; each row is net spent, pieces, unit price (spent ÷ pieces) and the change against the previous window of the same length, with the month series behind *Vedi i mesi*. `GET /api/receipt-items?months=&q=&category=&limit=&offset=`; lines with no alias are counted under *Senza prodotto*|
 |See what a category usually takes|**Statistiche**: the median and the mean over 6, 12 or 24 complete months; the **Budget** row says *di solito*, the median of the six before that month|
 |Change a dashboard chart|The series in `metrics.py`, then the panel in `web/src/screens/Dashboard.tsx`; the API returns the sums, the client only draws them|

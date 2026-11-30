@@ -29,7 +29,7 @@ Part of what `CLAUDE.md` says before changing code. A rule that changes changes 
   leg with no category and a movement nobody had decided about rendered the same,
   and the `Transfer clearing` account is an implementation detail that never
   leaves the ledger. `?transfer=true|false` narrows `/api/transactions`, and
-  `POST /api/transfers/pair|own|unlink` with `GET /api/transfers/labels` is the
+  `POST /api/transfers/pair|passthrough|mirror|unlink` with `GET /api/transfers/labels` is the
   management surface behind the Movimenti sheet. `mark_transfer_pair` enforces
   the matcher's own guards — two real accounts, different ones, equal and
   opposite amounts, no split to lose — and reuses the row of a rejected pair:
@@ -42,11 +42,23 @@ Part of what `CLAUDE.md` says before changing code. A rule that changes changes 
   `TRANSFER_MAX_GAP_DAYS` (2), because a withdrawal from PayPal reaches the bank
   days later. A day costs 10 of the evidence weight down to a floor of 1, so a
   wide gap ranks a candidate last instead of dropping it.
-  `mark_own_transfer` is the single-movement version of `own_accounts`: the
-  label it takes becomes the virtual account, so the leg leaves the burn and the
-  income series at once (the income query already skips any transaction with a
-  virtual posting), and unlinking it reports when a configured label will put it
-  back at the next sync.
+  `mark_passthrough` is the single-movement version of `passthrough`: the label
+  it takes becomes the virtual account, so the leg leaves the burn and the income
+  series at once (the income query already skips any transaction with a virtual
+  posting), and unlinking it reports when a configured label will put it back at
+  the next sync. A real account is refused there — it has a half of its own — and
+  that refusal is what used to leave a bonifico towards a broker with nowhere to
+  go before a rule existed.
+- **A person writes the other half when no rule does.** `mirror_transfer` is the
+  rule's job made available from the movement (`POST /api/transfers/mirror`): an
+  own account added by hand, or a connected one marked `unreported_funding`,
+  takes the opposite movement and the pair is confirmed. `mirror_destinations` is
+  the list the sheet offers, and it is exactly the accounts `mirror_target`
+  accepts — a connected account that reports its own movements is not there,
+  because writing a second half would count the money twice. The link keeps
+  `method='human'` or `'rule'` so a pair a rule wrote is undone by changing the
+  rule (section 5.3). Refused: a leg that is already a transfer, a split (clearing
+  the leg would delete a part), and the movement's own account.
 - **Money moved to an own account that is not connected is not spending.**
   Enable Banking exposes a Revolut deposit account only through a consent that
   covers it, so a leg to it has no counterpart here and the pairing can never

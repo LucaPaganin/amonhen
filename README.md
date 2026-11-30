@@ -105,8 +105,8 @@ update can look like it never happened.
 The app has five sections in the bottom bar, reachable in one tap there or from the hamburger in the
 top bar; the drawer it opens names each section in full, says what the section holds and carries the
 count of what is waiting, which is more than a fifth of the screen can, and adds the three sections
-with no column there — **Importa**, **Statistiche** and **Configurazione**, the setup wizard (see
-*Connecting a bank*). Above 1024 px both of those surfaces are off and the same list stands up as a rail down the
+with no column there — **Importa**, **Statistiche**, **Grafici** and **Configurazione**, the setup
+wizard (see *Connecting a bank*). Above 1024 px both of those surfaces are off and the same list stands up as a rail down the
 left, with all eight sections named in full. The wizard is what a fresh install opens on: with
 nothing configured it replaces the app shell and starts at the first step whose requirement is
 unmet, and `?setup=1` in the address forces it open, which is how the browser comes back from a
@@ -444,8 +444,13 @@ named for refunds cannot work either: a category posting on a credit leaves the
 credit in *Entrate* and out of every spending total.
 
 The declaration is the systematic way; a single movement can also be recorded by
-hand from **Movimenti**: open the row, *È un giroconto*, and name the own account
-(the field offers the declared labels and the ones already recorded). The same
+hand from **Movimenti**: open the row, *È un giroconto*, and name the own account.
+The field offers the declared labels, the ones already recorded, and the real
+accounts that cannot report their own half — an account added by hand, or a
+connected wallet that does not report its top-ups. Naming one of those writes the
+opposite movement there and pairs the two, the same thing a transfer rule does: a
+bonifico to a broker that sends no movements stops counting as spending without
+waiting for a counterpart that will never arrive. The same
 sheet answers a pairing the matcher proposed (*È un giroconto* /
 *Non è un giroconto*) and pairs two movements by hand, offering only the legs the
 matcher's own rules would have accepted.
@@ -460,6 +465,20 @@ makes the two differ on a category that spends now and then. The figures are cou
 budgets count them, net of refunds and gross of contributions with rare spending inside, so a
 row of **Budget** can say *di solito* beside its ceiling: the median of the six complete months
 before the month on screen.
+
+## Grafici
+
+The **Grafici** section (desiderata 5.21) builds a chart out of choices: what it
+measures (**Spese**, **Entrate**, **Netto**, **Liquidità**), how it divides
+(totale, per categoria, per conto, per tag), how often (giorno, settimana, mese),
+two dates, and the filters. The sums are the ones the rest of the app already
+does — the spending is the burn's, net of refunds — so a chart cannot tell a
+different number about the same money; the accounts narrow everything, categories
+and tags only the spending. The chart is drawn as a line, bars or an area, and the
+lens can be saved under a name: reopening a view recomputes today's figures instead
+of showing yesterday's, which is what makes a saved view a question and not a
+photograph. At most eight series keep their own name; the rest are summed into
+*Altre*, and a tag grouping says that a movement with two tags counts in both.
 
 ## On the NAS
 

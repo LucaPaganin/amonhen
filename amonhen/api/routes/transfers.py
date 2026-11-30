@@ -8,6 +8,7 @@ from amonhen.api.context import AppContext
 from amonhen.api.payloads import _require_transaction, _transaction
 from amonhen.api.schemas import (
     ReviewRequest,
+    TransferMirrorRequest,
     TransferPairRequest,
     TransferPassthroughRequest,
     TransferUnlinkRequest,
@@ -56,6 +57,22 @@ def build(ctx: AppContext) -> APIRouter:
             return [
                 _transaction(row, ledger) for row in pair_candidates(ledger, transaction_id)
             ]
+
+    @router.post("/api/transfers/mirror")
+    def mirror_transfer(body: TransferMirrorRequest) -> dict:
+        """Write the other half of a transfer on an own account that cannot report it.
+
+        The same thing a transfer rule does for a recognised movement, asked for
+        by hand: the account is real and either added by hand or marked as not
+        reporting its top-ups, so the movement that would complete the pair never
+        arrives. Both halves are written and the link is confirmed.
+        """
+        with ledger_scope() as ledger:
+            try:
+                ledger.mirror_transfer(body.transaction_id, body.account, method="human")
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            return _transaction(_require_transaction(ledger, body.transaction_id), ledger)
 
     @router.post("/api/transfers/pair")
     def pair_transfer(body: TransferPairRequest) -> dict:

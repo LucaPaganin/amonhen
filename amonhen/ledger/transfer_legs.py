@@ -190,7 +190,7 @@ class TransferLegsMixin:
             )
         return row
 
-    def mirror_transfer(self, transaction_id: int, name: str) -> int:
+    def mirror_transfer(self, transaction_id: int, name: str, method: str = "rule") -> int:
         """Write the other half of a transfer on an account that cannot report it, and pair them.
 
         An account added by hand, or a connected wallet that reports purchases but
@@ -200,9 +200,13 @@ class TransferLegsMixin:
         reports, so the transfers to and from it have nowhere to land: the rule
         that recognises them writes the opposite movement on that account — same
         day, same description, opposite amount — and links the two as a confirmed
-        pair. The money leaves spending and income as any pair does, and the
-        account's balance is what those movements add up to. The row names the
-        movement it mirrors, and goes with it. Returns the new row's id.
+        pair. A person does the same from the movement when no rule recognises it
+        (`method="human"`), which is why the link remembers which of the two wrote
+        it: a pair a rule wrote is undone by changing the rule.
+
+        The money leaves spending and income as any pair does, and the account's
+        balance is what those movements add up to. The row names the movement it
+        mirrors, and goes with it. Returns the new row's id.
         """
         row = self.conn.execute(
             "SELECT * FROM transactions WHERE id = ?", (transaction_id,)
@@ -211,6 +215,12 @@ class TransferLegsMixin:
             raise KeyError(f"transaction {transaction_id} not found")
         if row["mirror_of"] is not None:
             raise ValueError(f"transaction {transaction_id} is itself the other half of a transfer")
+        if self.transfer_target(transaction_id) is not None:
+            raise ValueError(f"transaction {transaction_id} is already a transfer")
+        if len(self.splits(transaction_id)) > 1:
+            raise ValueError(
+                f"transaction {transaction_id} is split: the other half would drop the split"
+            )
         target = self.mirror_target(name)
         if target["id"] == row["account_id"]:
             raise ValueError("a movement cannot be a transfer to its own account")
@@ -241,7 +251,7 @@ class TransferLegsMixin:
                 "INSERT INTO postings (transaction_id, account_id, amount) VALUES (?, ?, ?)",
                 (mirror_id, target["id"], format_decimal(amount)),
             )
-            self.link_transfer_pair(transaction_id, mirror_id, "high", "rule")
+            self.link_transfer_pair(transaction_id, mirror_id, "high", method)
             self.conn.execute(
                 "UPDATE transfer_links SET confirmed_by_human = 1 WHERE leg_a = ? AND leg_b = ?",
                 (transaction_id, mirror_id),

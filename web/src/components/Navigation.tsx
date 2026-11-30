@@ -12,6 +12,7 @@ export type TabId =
   | "categories"
   | "import"
   | "statistics"
+  | "charts"
   | "plan"
   | "portfolio"
   | "services"
@@ -98,6 +99,14 @@ const SECTIONS: Section[] = [
     hint: "Mediane e medie delle spese, categoria per categoria",
     inBar: false,
     Icon: StatisticsIcon,
+  },
+  {
+    id: "charts",
+    label: "Grafici",
+    short: "Grafici",
+    hint: "Una metrica, i filtri che vuoi, e la lente salvata come vista",
+    inBar: false,
+    Icon: ChartsIcon,
   },
   {
     id: "plan",
@@ -458,6 +467,26 @@ function ChartIcon() {
       <path d="M4 20V4" />
       <path d="M4 20h16" />
       <path d="M8 16v-5M12.5 16V7M17 16v-3" />
+    </svg>
+  );
+}
+
+function ChartsIcon() {
+  return (
+    <svg
+      className="navicon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M4 19h16" />
+      <path d="M5 15l4-5 3.5 3L19 6" />
+      <circle cx="19" cy="6" r="1.4" />
     </svg>
   );
 }

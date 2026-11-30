@@ -16,6 +16,7 @@ import sqlite3
 from amonhen.ledger.accounts import AccountsMixin
 from amonhen.ledger.balances import BalancesMixin
 from amonhen.ledger.categorization import CategorizationMixin
+from amonhen.ledger.charts import ChartsMixin
 from amonhen.ledger.documents import DocumentsMixin
 from amonhen.ledger.definitions import (  # noqa: F401 — re-exported
     BALANCE_KINDS,
@@ -79,6 +80,7 @@ class Ledger(
     TrackingMixin,
     DocumentsMixin,
     ReceiptsMixin,
+    ChartsMixin,
 ):
     """The one object every caller holds: each part keeps its sub-domain, and they
     share the connection and call each other through `self`."""

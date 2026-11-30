@@ -50,6 +50,9 @@ import type {
   PaymentCandidatePage,
   CalendarOutcome,
   CalendarWindow,
+  ChartPayload,
+  ChartSpec,
+  SavedChart,
   Suggestion,
   Tag,
   DeletedMovement,
@@ -127,6 +130,21 @@ export interface TransactionQuery {
   everyday?: boolean;
   limit?: number;
   offset?: number;
+}
+
+function chartSearch(spec: ChartSpec): string {
+  const params = new URLSearchParams({
+    metric: spec.metric,
+    grouping: spec.grouping,
+    granularity: spec.granularity,
+    from: spec.from,
+    to: spec.to,
+  });
+  // I nomi viaggiano separati da virgole, come li legge il cruscotto.
+  if (spec.accounts.length > 0) params.set("accounts", spec.accounts.join(","));
+  if (spec.categories.length > 0) params.set("categories", spec.categories.join(","));
+  if (spec.tags.length > 0) params.set("tags", spec.tags.join(","));
+  return params.toString();
 }
 
 function transactionSearch(query: TransactionQuery): string {
@@ -324,11 +342,23 @@ export const onlineApi = {
       transaction_id: transactionId,
       destination,
     }),
+  mirrorTransfer: (transactionId: number, account: string) =>
+    send<Transaction>("POST", "/transfers/mirror", {
+      transaction_id: transactionId,
+      account,
+    }),
   unlinkTransfer: (transactionId: number) =>
     send<TransferUnlink>("POST", "/transfers/unlink", { transaction_id: transactionId }),
   rules: (signal?: AbortSignal) => get<Rule[]>("/rules", signal),
   statistics: (months: number, signal?: AbortSignal) =>
     get<Statistics>(`/statistics?months=${months}`, signal),
+  chart: (spec: ChartSpec, signal?: AbortSignal) =>
+    get<ChartPayload>(`/charts?${chartSearch(spec)}`, signal),
+  chartViews: (signal?: AbortSignal) => get<SavedChart[]>("/charts/views", signal),
+  saveChartView: (name: string, spec: ChartSpec) =>
+    send<{ view: SavedChart; replaced: boolean }>("POST", "/charts/views", { name, spec }),
+  deleteChartView: (id: number) =>
+    send<{ ok: boolean; name: string }>("DELETE", `/charts/views/${id}`, {}),
   portfolio: (signal?: AbortSignal) => get<Portfolio>("/portfolio", signal),
   setNav: (month: string, value: string) => send<Portfolio>("POST", "/portfolio/nav", { month, value }),
   services: (signal?: AbortSignal) => get<ServiceList>("/services", signal),

@@ -8,6 +8,7 @@ import type { Metrics } from "../types";
 export type GuideTopic =
   | "month"
   | "statistics"
+  | "charts"
   | "budget"
   | "liquidity"
   | "typical"
@@ -86,6 +87,16 @@ const CARDS: Card[] = [
       "Sui mesi completi scelti, 6, 12 o 24, senza quello in corso. Un mese senza spese vale zero. Le spese sono al netto dei rimborsi e non dei contributi, e le spese rare ci sono: è lo stesso conto del Budget, così le cifre si confrontano con un tetto. Il Di solito del Budget è la mediana o la media dei 3, 6 o 12 mesi completi prima del mese che guardi. Le mediane delle categorie non sommano a quella del totale.",
     changes:
       "Se mediana e media sono lontane la categoria va a strappi: un tetto sulla mediana salta nei mesi forti, e per quelli serve un tetto del solo mese.",
+  },
+  {
+    id: "charts",
+    title: "Un grafico su misura",
+    means:
+      "Una metrica, una lente e un periodo: spese, entrate, netto o liquidità, divise per totale, categoria, conto o tag, mese per mese, settimana per settimana o giorno per giorno. Gli stessi numeri si possono salvare come vista, che è la lente e non le cifre.",
+    computed:
+      "Le spese sono le stesse di burn e budget: postings di categoria al netto dei rimborsi, con i contributi che le abbassano. Le entrate sono il denaro entrato nei conti reali, senza giroconti e senza rimborsi. Il netto è entrate meno spese. La liquidità è l'ultimo saldo che una banca ha dichiarato in ogni periodo, portato avanti: dove non è stato osservato resta un vuoto, non uno zero. I conti restringono tutto, categoria e tag solo le spese. Le serie sono al massimo otto e il resto è somma in «Altre»; un movimento con due tag conta in due serie.",
+    changes:
+      "Cambiare granularità non cambia il totale del periodo, cambia quanti punti lo dividono. Una vista riaperta ricalcola le cifre sul ledger di oggi: non è una fotografia.",
   },
   {
     id: "budget",

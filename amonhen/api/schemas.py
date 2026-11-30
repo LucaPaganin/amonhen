@@ -34,6 +34,18 @@ class TransferPassthroughRequest(BaseModel):
     destination: str
 
 
+class TransferMirrorRequest(BaseModel):
+    transaction_id: int
+    account: str
+
+
+class ChartViewRequest(BaseModel):
+    """A saved chart: a name and the lens that produced it."""
+
+    name: str
+    spec: dict
+
+
 class TransferPairRequest(BaseModel):
     leg_a: int
     leg_b: int

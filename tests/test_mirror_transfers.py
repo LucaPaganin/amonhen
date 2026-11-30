@@ -357,3 +357,94 @@ def test_renaming_the_account_keeps_its_rule_and_its_halves(ledger):
     assert rows_on(ledger, deposit) == 2
     assert ledger.find_account(name="Deposito") is None
     assert ledger.mirror_of(out) is not None
+
+
+def test_a_person_writes_the_other_half_by_hand_when_no_rule_does(ledger):
+    """A transfer to an account that is not connected, marked from the movement.
+
+    The reported case: a bonifico to Scalable, which sends no movements of its
+    own, so nothing arrives to pair with. Naming the account writes the opposite
+    half and pairs the two, and the leg leaves the spending.
+    """
+    revolut = ledger.ensure_account(Account(name="Revolut", type="real"))
+    scalable = ledger.ensure_account(Account(name="Scalable Capital", type="real"))
+    leg = record(ledger, revolut, "2026-11-20", "-500.00", "Bonifico a Scalable")
+
+    ledger.mirror_transfer(leg, "Scalable Capital", method="human")
+
+    assert ledger.transfer_of(leg) == {
+        "kind": "pair",
+        "target": "Scalable Capital",
+        "state": "confirmed",
+        "leg_id": ledger.mirror_of(leg)["id"],
+        "by_rule": False,
+    }
+    assert ledger.balance(scalable, dt.date(2026, 11, 30)) == Decimal("500.00")
+    assert ledger.spend_between(dt.date(2026, 11, 1), dt.date(2026, 11, 30)) == Decimal("0.00")
+    ledger.validate()
+
+
+def test_the_other_half_is_refused_when_it_would_lose_something(ledger):
+    revolut = ledger.ensure_account(Account(name="Revolut", type="real"))
+    ledger.ensure_account(Account(name="Fineco", type="real", external_uid="uid-f"))
+    leg = record(ledger, revolut, "2026-11-20", "-500.00", "Bonifico")
+    already = record(ledger, revolut, "2026-11-21", "-40.00", "Altro bonifico")
+    ledger.mark_passthrough(already, "Altro conto")
+    # A split is the person's own division of the movement: clearing the leg to
+    # write the other half would delete one of its parts.
+    split = record(ledger, revolut, "2026-11-22", "-90.00", "Spesa divisa")
+    casa = ledger.ensure_account(Account(name="Casa", type="category"))
+    cibo = ledger.ensure_account(Account(name="Cibo", type="category"))
+    ledger.set_splits(split, [(casa, Decimal("60.00")), (cibo, Decimal("30.00"))])
+
+    with pytest.raises(ValueError, match="connected to a bank"):
+        ledger.mirror_transfer(leg, "Fineco")
+    with pytest.raises(ValueError, match="already a transfer"):
+        ledger.mirror_transfer(already, "Altro conto")
+    with pytest.raises(ValueError, match="is split"):
+        ledger.mirror_transfer(split, "Revolut")
+    with pytest.raises(ValueError, match="cannot be a transfer to its own account"):
+        ledger.mirror_transfer(leg, "Revolut")
+
+    assert ledger.transfer_of(leg) is None
+    ledger.validate()
+
+
+def test_the_api_writes_the_other_half_from_the_movement(tmp_path):
+    config = tmp_path / "accounts.json"
+    config.write_text(
+        json.dumps(
+            {
+                "application_id": "app-under-test",
+                "pem_path": "private.pem",
+                "redirect_url": "http://localhost:8000/callback",
+                "account_holder_name": "",
+                "accounts": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    db_path = tmp_path / "ledger.db"
+    client = TestClient(create_app(db_path, web_dist=tmp_path / "missing", config_path=config))
+    conn = connect(db_path)
+    ledger = Ledger(conn)
+    revolut = ledger.ensure_account(Account(name="Revolut", type="real"))
+    ledger.ensure_account(Account(name="Scalable Capital", type="real"))
+    leg = record(ledger, revolut, "2026-11-20", "-500.00", "Bonifico a Scalable")
+    conn.close()
+
+    answer = client.post(
+        "/api/transfers/mirror",
+        json={"transaction_id": leg, "account": "Scalable Capital"},
+    )
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["transfer"]["target"] == "Scalable Capital"
+    assert answer.json()["transfer"]["state"] == "confirmed"
+    refused = client.post(
+        "/api/transfers/mirror",
+        json={"transaction_id": leg, "account": "Scalable Capital"},
+    )
+    assert refused.status_code == 422, refused.text
+    client.close()
+
