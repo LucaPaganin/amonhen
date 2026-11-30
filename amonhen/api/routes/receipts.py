@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from amonhen.api.context import AppContext
 from amonhen.api.schemas import ProductAliasRequest, ReceiptRequest
@@ -25,6 +25,7 @@ from amonhen.core.receipts import (
 )
 from amonhen.ledger import Ledger
 from amonhen.ledger.receipts import DuplicateReceipt, RecordedReceipt
+from amonhen.services import receipt_items as items_service
 from amonhen.models import (
     ReceiptDiscount,
     ReceiptDraft,
@@ -108,6 +109,25 @@ def build(ctx: AppContext) -> APIRouter:
                     detail=f"lo scontrino è già importato (id {duplicate.receipt_id}{where})",
                 ) from duplicate
             return _payload(ledger, recorded.id)
+
+    @router.get("/api/receipt-items")
+    def receipt_items(
+        months: int = Query(12, ge=0, le=120),
+        q: str = "",
+        category: str = "",
+        limit: int = Query(20, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+    ) -> dict:
+        """Cosa dicono gli scontrini, prodotto per prodotto: spesa, pezzi, prezzo unitario.
+
+        La serie mese per mese e la variazione rispetto al periodo precedente stanno
+        nella riga: un prodotto che rincara si vede senza aprire niente.
+        """
+        with ledger_scope() as ledger:
+            return items_service.overview(
+                ledger, ctx.clock.today(), months=months, query=q, category=category,
+                limit=limit, offset=offset,
+            )
 
     @router.get("/api/receipts/{receipt_id}")
     def read_receipt(receipt_id: int) -> dict:

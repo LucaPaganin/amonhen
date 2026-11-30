@@ -16,6 +16,7 @@ export type TabId =
   | "portfolio"
   | "services"
   | "documents"
+  | "receipt-items"
   | "offline"
   | "setup"
   | "guide";
@@ -129,6 +130,14 @@ const SECTIONS: Section[] = [
     hint: "Le fatture, le bollette e gli scontrini, e il pagamento che li salda",
     inBar: false,
     Icon: InvoicesIcon,
+  },
+  {
+    id: "receipt-items",
+    label: "Spesa per prodotto",
+    short: "Prodotti",
+    hint: "Cosa dicono gli scontrini: quanto costa un prodotto e se il prezzo sale",
+    inBar: false,
+    Icon: ReceiptItemsIcon,
   },
   {
     id: "offline",
@@ -280,6 +289,24 @@ function PlanIcon() {
     >
       <path d="M5 21V4" />
       <path d="M5 4h12l-2.5 4L17 12H5" />
+    </svg>
+  );
+}
+
+/** Tre colonne di altezze diverse: un prodotto che si compra, e il suo prezzo nel tempo. */
+function ReceiptItemsIcon() {
+  return (
+    <svg
+      className="navicon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 20h4v-6H4zM10 20h4V9h-4zM16 20h4V4h-4z" />
     </svg>
   );
 }

@@ -476,6 +476,52 @@ export interface PaperworkPage {
   items: PaperworkRow[];
 }
 
+/** One month of a product bought with the receipts: what it cost, how much of it. */
+export interface ReceiptItemMonth {
+  month: string;
+  spent: string;
+  pieces: string;
+  unit_price: string | null;
+}
+
+/** One product in the receipts, and where its price is going (desiderata 5.20). */
+export interface ReceiptItemRow {
+  /** Null on a line no alias explains yet: the money is counted, the name is not there. */
+  product: string | null;
+  category: string | null;
+  spent: string;
+  /** What the discounts took off, positive. */
+  saved: string;
+  pieces: string;
+  receipts: number;
+  shops: string[];
+  /** The average price of one piece in the window, and the one paid the last time. */
+  unit_price: string | null;
+  last_unit_price: string | null;
+  last_seen: string | null;
+  /** How the unit price moved against the previous window of the same length, in percent. */
+  change: string | null;
+  months: ReceiptItemMonth[];
+}
+
+export interface ReceiptItemsPage {
+  /** The window as the server read it, said in a sentence (`text`). */
+  period: { months: number; from: string; to: string; text: string };
+  previous: { from: string; to: string };
+  summary: {
+    spent: string;
+    saved: string;
+    pieces: string;
+    products: number;
+    receipts: number;
+    unmapped_lines_spent: string;
+  };
+  total: number;
+  limit: number;
+  offset: number;
+  items: ReceiptItemRow[];
+}
+
 /** One line of a receipt, as the paper printed it (desiderata 5.19). */
 export interface ReceiptLine {
   line: number;

@@ -4412,3 +4412,36 @@ button.txn:active {
   background: var(--fill-1);
   font-size: var(--text-sm);
 }
+
+/* Una riga di numeri che riassume la lista: il numero prima, l'etichetta dopo. */
+.summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--fill-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.summary-strip strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* La forma di una serie: una linea senza assi, perché i numeri stanno accanto. */
+.spark {
+  width: 96px;
+  height: 30px;
+  flex: none;
+}
+
+.spark polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}

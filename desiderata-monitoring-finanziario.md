@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.58 — novembre 2026
+Versione 1.59 — novembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -120,6 +120,11 @@ recenti prima, con il tipo in chiaro su ogni riga, un filtro per tipo e la ricer
 le righe di uno scontrino si aprono dalla lista, con prodotti e sconti. `GET /api/paperwork` è la lista,
 e senza Paperless gli scontrini si vedono lo stesso. Correggere uno scontrino importato non si può
 ancora: manca il comando.
+1.59 · la spesa per prodotto (sezione 5.20): dagli scontrini, prodotto per prodotto, la spesa netta del
+periodo, i pezzi, il prezzo unitario e la sua variazione contro il periodo precedente uguale, con la
+serie mese per mese e il filtro per categoria. La finestra si sceglie (6, 12, 24 mesi o tutto) e si
+legge in chiaro, e la pagina dice che è solo ciò che passa dalla cassa con lo scontrino: è il carrello,
+non tutta la spesa alimentare.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -529,6 +534,18 @@ La spesa di tutti i giorni arriva dal supermercato come scontrino, e lo scontrin
 
 *Fatto quando*: la foto di uno scontrino Coop diventa un documento in Paperless e uno scontrino in AmonHen con tutte le righe; uno scontrino con una riga letta male è rifiutato con la differenza in euro e non lascia niente scritto; lo stesso scontrino importato due volte risponde con il conflitto e non raddoppia niente; e il movimento della carta risulta collegato quando è uno solo, con i candidati riportati quando sono due.
 
+### 5.20 La spesa per prodotto *(costruita)*
+
+Lo scontrino dice anche *cosa* è stato comprato, e molti scontrini dicono come quel prodotto si comporta: quanto ne compri, quanto lo paghi, se sta salendo. La sezione **Spesa per prodotto** risponde a due domande sole — *quanto spendo di questo prodotto* e *sta diventando più caro?* — e non a tutte quelle che si possono immaginare su un carrello.
+
+**Il contratto di calcolo è dichiarato a schermo.** La finestra si sceglie (6, 12 o 24 mesi, oppure tutto) e la pagina dice in chiaro da quale giorno a quale giorno ha letto: «dal 01/12/2025 al 30/11/2026». La spesa di un prodotto è la somma delle sue righe al netto degli sconti stampati sotto; i pezzi sono la somma delle quantità; il prezzo unitario è la spesa divisa per i pezzi, ed è l'unico prezzo che due spese diverse si possono confrontare, perché un pacco da mezzo chilo e uno da un chilo non si paragonano a scatola chiusa. La variazione guarda il periodo precedente della stessa lunghezza, subito prima della finestra: se là il prodotto non c'era, la variazione non si scrive — un «+100%» perché prima non lo compravi sarebbe un numero vero e una bugia.
+
+**Quello che si vede è il carrello, non tutta la spesa.** La sezione legge solo le righe degli scontrini importati: la spesa alimentare dei movimenti comprende anche i negozi dove lo scontrino non si prende, quindi questa cifra è una parte della spesa, e la pagina lo dice. La riga di chiusura dà la spesa del periodo, gli sconti, i prodotti, gli scontrini letti e quanto pesano le righe senza alias — che restano contate e raggruppate sotto «Senza prodotto», perché quel denaro è stato speso anche se la sigla non ha ancora un nome.
+
+**La lista si cerca e si pagina.** L'ordine è per spesa del periodo, dal più pesante; la ricerca guarda il nome del prodotto e il filtro la categoria che l'alias gli ha dato (sezione 5.19). Ogni riga porta la serie dei mesi con spesa, pezzi e prezzo unitario, e la forma del prezzo si vede come una linea accanto ai numeri: la riga si apre per leggerli uno per uno.
+
+*Fatto quando*: con almeno due mesi di scontrini, un prodotto comprato più volte mostra la sua serie, il prezzo unitario dell'ultima volta e la variazione contro il periodo prima; cercando «latte» resta il latte solo, e nessuna cifra compare senza che la pagina dica da che giorno a che giorno l'ha letta.
+
 ## 6. Modello dati minimo
 
 ```
@@ -672,6 +689,7 @@ Ogni fase è deployabile e usabile da sola. Nessuna fase richiede che la success
   5. le proiezioni per scenari verso ciascun obiettivo, con Coast FI *(fatta: dentro **Piano**)*;
   6. la distribuzione dai rendimenti storici.
 - **Fase 13 — i servizi a prezzo concordato.** *(costruita, da provare sul NAS)* La sezione 5.17: i servizi, il sync del calendario, il collegamento dei pagamenti per testo nella descrizione e a mano, il saldo con la copertura, la sezione nell'app.
+- **Fase 16 — la spesa per prodotto.** *(costruita)* La sezione 5.20: la finestra dichiarata, la spesa netta e i pezzi per prodotto, il prezzo unitario con la sua variazione contro il periodo precedente, la serie mese per mese, il filtro per categoria e il peso delle righe ancora senza alias.
 - **Fase 15 — gli scontrini della spesa.** *(costruita: l'API; la schermata no)* La sezione 5.19: l'aritmetica controllata prima di ogni scrittura, le righe con gli sconti stampati sotto di sé, gli alias sigla → prodotto, il collegamento al movimento quando l'importo e la data ne lasciano uno solo, il rifiuto dei doppioni. L'import lo guida l'assistente dalle API; una schermata per rivedere e correggere uno scontrino è il resto della fase.
 - **Fase 14 — si lavora anche senza rete.** *(costruita)* La sezione 5.18, a fette usabili da sole: la shell che si apre offline; il pacchetto scaricato a richiesta e le sezioni in sola lettura; le modifiche offline nella coda **Da inviare**; l'invio con anteprima, conflitti e conferma.
 

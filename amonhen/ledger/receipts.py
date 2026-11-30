@@ -203,6 +203,39 @@ class ReceiptsMixin:
         ).fetchall()
         return rows, int(total)
 
+    def receipt_lines(self, *, start: str, end: str) -> tuple[list[sqlite3.Row], dict[int, list]]:
+        """The lines of every receipt bought between two days, and the discounts under them.
+
+        The lines come in printed order with the product each one reads as and the
+        shop it came from; the discounts come apart and are keyed by line, because a
+        join would multiply the lines and the sums would be of the wrong rows.
+        """
+        lines = self.conn.execute(
+            """SELECT i.id, i.receipt_id, i.quantity, i.line_total, i.not_for_sale,
+                      p.id AS product_id, p.name AS product, c.name AS category,
+                      r.purchased_at, r.store_name
+               FROM receipt_item i
+               JOIN receipt r ON r.id = i.receipt_id
+               LEFT JOIN product p ON p.id = i.product_id
+               LEFT JOIN accounts c ON c.id = p.category_id
+               WHERE r.purchased_at >= ? AND r.purchased_at <= ?
+               ORDER BY r.purchased_at, r.id, i.line_no""",
+            (start, end),
+        ).fetchall()
+        discounts = self.conn.execute(
+            """SELECT d.item_id, d.amount
+               FROM receipt_discount d
+               JOIN receipt_item i ON i.id = d.item_id
+               JOIN receipt r ON r.id = i.receipt_id
+               WHERE r.purchased_at >= ? AND r.purchased_at <= ?
+               ORDER BY d.item_id, d.id""",
+            (start, end),
+        ).fetchall()
+        grouped: dict[int, list] = {}
+        for row in discounts:
+            grouped.setdefault(row["item_id"], []).append(row)
+        return lines, grouped
+
     def receipt(self, receipt_id: int) -> sqlite3.Row | None:
         return self.conn.execute(
             """SELECT r.id, r.store_name, r.store_address, r.store_vat, r.purchased_at,

@@ -45,6 +45,7 @@ import type {
   ServiceDraft,
   PaperworkPage,
   ReceiptDetail,
+  ReceiptItemsPage,
   PaperlessHit,
   PaymentCandidatePage,
   CalendarOutcome,
@@ -259,6 +260,10 @@ export const onlineApi = {
       `/paperwork?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&offset=${offset}`,
     ),
   receipt: (id: number) => get<ReceiptDetail>(`/receipts/${id}`),
+  receiptItems: (months: number, query: string, category: string, offset: number) =>
+    get<ReceiptItemsPage>(
+      `/receipt-items?months=${months}&q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}&offset=${offset}`,
+    ),
   searchDocuments: (query: string) =>
     get<{ configured: boolean; items: PaperlessHit[] }>(
       `/documents/search?q=${encodeURIComponent(query)}`,

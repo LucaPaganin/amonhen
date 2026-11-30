@@ -75,4 +75,7 @@ from __future__ import annotations
 # a duplicate and write the movement that paid it when exactly one fits. 50 is the
 # unified document list: `GET /api/paperwork` answers with fatture, bollette and
 # scontrini in one page, each row carrying `kind`, `date`, `issuer`, `receipt_id`.
-API_VERSION = 50
+# 51 is the spend by product (desiderata 5.20): `GET /api/receipt-items`, whose rows
+# carry `unit_price`, `change` and the month series, and whose `period.text` says
+# which days the figures were read from.
+API_VERSION = 51

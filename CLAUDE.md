@@ -86,6 +86,8 @@ Commands: `sync`, `daemon`, `serve`, `import`, `accounts`, `account-add`,
 |`amonhen/adapters/google_calendar.py`|`GoogleCalendar`: the events of a calendar with a service account, its token signed with PyJWT, pages followed, 410 as `SyncTokenExpired`|
 |`web/src/screens/Documents.tsx`|The *Documenti* section (desiderata 5.16-bis): the invoices, receipts and bills Paperless holds and the receipts of the ledger in one list, a filter per kind, the search, the rule windows, each row with the payment that justifies it or the search that finds it, and a receipt's lines read-only|
 |`amonhen/services/paperwork.py`|The unified list: `page` merges the receipts of the ledger and the documents of Paperless into one order, `MAX_FETCH` is how deep each source is asked|
+|`amonhen/services/receipt_items.py`|Desiderata 5.20: the receipts folded by product — net spent, pieces, unit price, the change against the previous window of the same length, and the month series (`overview`, `WINDOWS`)|
+|`web/src/screens/ReceiptItems.tsx`|Desiderata 5.20: *Spesa per prodotto* — the window, the search, the category, the sparkline of the unit price and the months of one product|
 |`amonhen/services/offline.py`|Desiderata 5.18: an offline operation (`Operation`, `FORMAT`), `preview` and `commit` over one loop (preview rolls back), the conflict test by base and the `token` a resolution carries|
 |`amonhen/api/routes/offline.py`|`GET /api/offline/bundle`, `POST /api/offline/preview`, `POST /api/offline/commit`|
 |`web/src/offline/`|Desiderata 5.18: `queue` and `view` (pure, tested), `store` (IndexedDB), `session` (state, download), `send`, `api` (what `api` answers offline), `describe`|
@@ -163,6 +165,7 @@ Commands: `sync`, `daemon`, `serve`, `import`, `accounts`, `account-add`,
 |`core.projection`|`SCENARIOS`, `checked_rate`, `monthly_rate`, `growth`, `value_at`, `needed_monthly`, `coast_fi`, `project`, `Projection`|
 |`services.planning`|`overview`, `margin`, `comparison`|
 |`services.paperwork`|`page`, `MAX_FETCH`, `RECEIPT_KIND`|
+|`services.receipt_items`|`overview`, `WINDOWS`, `DEFAULT_MONTHS`|
 |`services.projection`|`projection`, `observed_monthly`, `scenarios_payload`|
 |`budgets`|`budget_status`, `budget_month`, `propose_category`, `set_default`, `set_month_override`, `ItemFields`, `add_item`, `update_item`, `delete_item`, `get_item`, `copy_items`, `fitting`, `move_day`, `month_of`, `month_bounds`, `parse_month`, `PRIORITIES`|
 |`anomalies`|`detect_anomalies`, `Anomaly`|
@@ -192,7 +195,7 @@ change, like the spec.
 |Rules, Da confermare, proposals, the classifier, the LLM, anomalies|`docs/rules-and-review.md`|
 |Sync, periods, held duplicates, consents, `accounts.json`, the key, CSV import|`docs/sync-and-banks.md`|
 |Metrics, `LedgerScope`, the dashboard, the statistics, contributions, budgets|`docs/metrics-and-budgets.md`|
-|The shop receipts, product aliases, the movement that pays a receipt|`docs/receipts.md`|
+|The shop receipts, product aliases, the movement that pays a receipt, the spend by product|`docs/receipts.md`|
 |Anything in `web/`|`docs/frontend.md`|
 |The image, snapshots, `.env`|`docs/operations.md`|
 
@@ -387,6 +390,7 @@ there are several), `merchant` is the normalized name, and `review_state` /
 |Import a shop receipt|`POST /api/receipts` with the body the extraction builds (desiderata 5.19, `docs/receipts.md`): the lines in euro, the subtotal they have to sum to, and the Paperless id of the photo. A 422 means the arithmetic does not add up and nothing was written; a 409 is a receipt already here. The known sigle come from `GET /api/product-aliases`, and a new one is written with `POST /api/product-aliases` once a person has said what it is|
 |See the portfolio|**Portafoglio** (under *Gestione*): read only but for a month's unit value the page did not give — figures enter through `portfolio-sync` (Paperless, the class's page on Borsa Italiana, the snapshots). Declare what is held once with `instrument-add`, load an ETF's past closes once with `prices-load`. While the documents of an ETF or the fund are not there yet, `position-open` declares what it held on a date; the documents up to it are reconciled against it, and `position-open --retire` hands it back to them when they explain it all (`docs/investments.md`). The broker is read from its documents, never through a session|
 |Build the image with the private parser|`PAYSLIP_PARSER_TOKEN` (read access to `payslip-parser`) in the environment for a local build, the repository secret of the same name for CI: it is mounted for one command and lands in no layer (`docs/operations.md`)|
+|See what a product costs, and whether it is going up|**Spesa per prodotto** (under *Gestione*, desiderata 5.20): the window (6, 12, 24 months or everything), the search and the category; each row is net spent, pieces, unit price (spent ÷ pieces) and the change against the previous window of the same length, with the month series behind *Vedi i mesi*. `GET /api/receipt-items?months=&q=&category=&limit=&offset=`; lines with no alias are counted under *Senza prodotto*|
 |See what a category usually takes|**Statistiche**: the median and the mean over 6, 12 or 24 complete months; the **Budget** row says *di solito*, the median of the six before that month|
 |Change a dashboard chart|The series in `metrics.py`, then the panel in `web/src/screens/Dashboard.tsx`; the API returns the sums, the client only draws them|
 |Change a colour, a spacing or the type scale|The `:root` tokens in `web/src/styles.css`; the font and its licence are in `web/src/assets/`|
