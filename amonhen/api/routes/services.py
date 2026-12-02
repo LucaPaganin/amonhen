@@ -41,6 +41,7 @@ def build(ctx: AppContext) -> APIRouter:
                 service_id = ledger.save_service(None, **body.model_dump())
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
+            calendar_pass(ledger, ctx.clock.now())
             ledger.link_payments_by_text()
             return tracking.detail(ledger, service_id, ctx.clock.today())
 
@@ -57,6 +58,7 @@ def build(ctx: AppContext) -> APIRouter:
                 ledger.save_service(service_id, **body.model_dump())
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
+            calendar_pass(ledger, ctx.clock.now())
             ledger.link_payments_by_text()
             return tracking.detail(ledger, service_id, ctx.clock.today())
 

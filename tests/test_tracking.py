@@ -297,6 +297,43 @@ def test_asking_to_recalculate_forgets_the_token_and_redoes_the_amounts(ledger):
     assert ledger.session("e1")["amount"] == "30.00"
 
 
+def test_a_service_created_after_the_read_finds_the_events_already_read(ledger):
+    """A read brings differences only: an event nobody claimed would never return."""
+    lesson(ledger, name="Lezioni", title_pattern="Lezione Andrea")  # reads the calendar
+    calendar = MemoryCalendar()
+    calendar.add("andrea@cal", "e1", "Seduta Rebella", "2026-11-06")
+    first = sync_calendars(ledger, calendar, NOW)
+    assert first.calendars[0].written == 0  # no service claimed this title yet
+    service = lesson(ledger, name="Rebella", title_pattern="Rebella")
+    sync_calendars(ledger, calendar, NOW)
+    assert calendar.tokens == [None, None]  # the new service read the whole calendar
+    assert [row["event_id"] for row in ledger.sessions_of(service)] == ["e1"]
+
+
+def test_changing_the_title_reads_the_calendar_again(ledger):
+    service = lesson(ledger, title_pattern="Lezione Vecchia")
+    calendar = MemoryCalendar()
+    calendar.add("andrea@cal", "e1", "Lezione Andrea", "2026-11-06")
+    sync_calendars(ledger, calendar, NOW)
+    assert ledger.sessions_of(service) == []
+    ledger.save_service(service, **service_fields(title_pattern="Lezione Andrea"))
+    sync_calendars(ledger, calendar, NOW)
+    assert calendar.tokens == [None, None]
+    assert [row["event_id"] for row in ledger.sessions_of(service)] == ["e1"]
+
+
+def test_a_new_price_does_not_read_the_calendar_again(ledger):
+    """The sessions already written keep the price they had: no full read."""
+    service = lesson(ledger)
+    calendar = MemoryCalendar()
+    calendar.add("andrea@cal", "e1", "Lezione Andrea", "2026-11-06")
+    sync_calendars(ledger, calendar, NOW)
+    ledger.save_service(service, **service_fields(rate="30"))
+    sync_calendars(ledger, calendar, NOW)
+    assert calendar.tokens == [None, "token-1"]
+    assert ledger.session("e1")["amount"] == "25.00"
+
+
 def test_a_service_keeps_only_the_days_it_asked_for(ledger):
     service = lesson(ledger, lookback_days=10, ahead_days=10)
     calendar = MemoryCalendar()
@@ -456,6 +493,24 @@ def api(tmp_path, monkeypatch):
     client.calendar = calendar
     yield client
     client.close()
+
+
+def test_the_api_answers_a_new_service_with_the_sessions_already_on_the_calendar(api):
+    """The event was read while nobody claimed it: saving the service must find it."""
+    first = api.post("/api/services", json={
+        "name": "Tennis", "kind": "lezione", "direction": "uscita", "rate": "30",
+        "calendar_id": "main@cal", "title_pattern": "Lezione Tennis",
+    })
+    assert first.status_code == 200, first.text
+    api.calendar.add("main@cal", "s1", "Dr.ssa Rebella", "2026-11-20T19:00:00+01:00")
+    api.post("/api/services/sync")  # read, and thrown away: no service claims it
+    created = api.post("/api/services", json={
+        "name": "Rebella", "kind": "seduta", "direction": "uscita", "rate": "50",
+        "calendar_id": "main@cal", "title_pattern": "Rebella",
+    })
+    assert created.status_code == 200, created.text
+    assert [s["event_id"] for s in created.json()["sessions"]] == ["s1"]
+    assert created.json()["balance"] == "50.00"
 
 
 def test_the_api_creates_a_service_reads_its_calendar_and_corrects_a_session(api):

@@ -62,6 +62,9 @@ class TrackingMixin:
         sessions already written keep the amount they had, unless ``recalculate``
         asks for them again — that forgets the calendar's token, so the next read
         re-reads every event and recomputes the amounts nobody corrected by hand.
+        A service that starts, or that changes what it claims, needs no such
+        request: the token is bound to the rules it was asked with, and the read
+        sees the difference by itself (``services.tracking``).
         ``match_text`` empty and the two day counts empty mean "the ledger's own":
         payments only by hand, and the default window.
         """
@@ -128,8 +131,8 @@ class TrackingMixin:
         """Make the next read of this calendar a full one, as a new ledger would."""
         with self.conn:
             self.conn.execute(
-                "DELETE FROM settings WHERE key IN (?, ?)",
-                (sync_token_key(calendar_id), sync_window_key(calendar_id)),
+                "DELETE FROM settings WHERE key IN (?, ?, ?)",
+                (sync_token_key(calendar_id), sync_window_key(calendar_id), sync_rules_key(calendar_id)),
             )
 
     def write_session(
@@ -375,6 +378,11 @@ def sync_window_key(calendar_id: str) -> str:
     return f"tracking:sync_window:{calendar_id}"
 
 
+def sync_rules_key(calendar_id: str) -> str:
+    """The services the stored token was asked with: different ones need a full read."""
+    return f"tracking:sync_rules:{calendar_id}"
+
+
 def synced_at(now: dt.datetime) -> str:
     return now.isoformat(timespec="seconds")
 
@@ -414,6 +422,3 @@ def _days(value: int | None) -> int | None:
     if value < 0:
         raise ValueError("i giorni di una finestra non sono negativi")
     return int(value)
-
-
-

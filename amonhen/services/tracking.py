@@ -21,7 +21,12 @@ from amonhen.core.tracking import (
     title_matches,
 )
 from amonhen.ledger import Ledger
-from amonhen.ledger.tracking import sync_token_key, sync_window_key, synced_at
+from amonhen.ledger.tracking import (
+    sync_rules_key,
+    sync_token_key,
+    sync_window_key,
+    synced_at,
+)
 from amonhen.models import format_decimal, parse_decimal
 from amonhen.ports.calendar import (
     CalendarChanges,
@@ -76,6 +81,20 @@ def _service_days(service, column: str, default: int) -> int:
     return default if value is None else int(value)
 
 
+def _rules_signature(services) -> str:
+    """What a read of this calendar was asked to recognise: the services claiming it.
+
+    The title, the days and being active decide which events become sessions of
+    which service; the name and the price do not, and a price must not bring a
+    full read — it would rewrite the amounts of the sessions already written.
+    """
+    return "|".join(
+        f"{service['id']}:{service['title_pattern']}:"
+        f"{service['lookback_days']}:{service['ahead_days']}:{service['active']}"
+        for service in sorted(services, key=lambda s: s["id"])
+    )
+
+
 def sync_calendars(
     ledger: Ledger, source: CalendarSource, now: dt.datetime
 ) -> CalendarSyncResult:
@@ -83,8 +102,12 @@ def sync_calendars(
 
     A token Google no longer accepts means one full read: the sessions of that
     calendar it does not list any more were deleted meanwhile, and are cancelled.
-    A token is only good for the window it was asked with, so a different window
-    is a full read too.
+    A token is only good for the question it answered — the window it was asked
+    with, and the services that claimed the titles — so a different window or a
+    service that started or changed is a full read too. Without the second half,
+    a service created after the read stayed empty forever: an event read while
+    nobody claimed its title is not a difference any more, and no sync brings it
+    back (seen on the NAS, where *Sincronizza* answered zero events).
     """
     result = CalendarSyncResult()
     services = ledger.services(active_only=True)
@@ -96,9 +119,14 @@ def sync_calendars(
         outcome = CalendarOutcome(calendar_id, window=window)
         result.calendars.append(outcome)
         token = ledger.setting(sync_token_key(calendar_id))
-        if ledger.setting(sync_window_key(calendar_id)) != window.key():
+        asked = (window.key(), _rules_signature(calendar_services))
+        stored = (
+            ledger.setting(sync_window_key(calendar_id)),
+            ledger.setting(sync_rules_key(calendar_id)),
+        )
+        if stored != asked:
             if token is not None:
-                log.info("calendar %s: read window changed, reading everything", calendar_id)
+                log.info("calendar %s: read window or services changed, reading everything", calendar_id)
             token = None
         try:
             try:
@@ -115,6 +143,7 @@ def sync_calendars(
         _apply(ledger, calendar_services, changes, full=token is None, now=now, outcome=outcome)
         ledger.set_setting(sync_token_key(calendar_id), changes.next_sync_token)
         ledger.set_setting(sync_window_key(calendar_id), window.key())
+        ledger.set_setting(sync_rules_key(calendar_id), asked[1])
         log.info(
             "calendar %s: %d events read from %s to %s, %d sessions written, %d cancelled",
             calendar_id, outcome.events, window.start, window.end, outcome.written, outcome.cancelled,
