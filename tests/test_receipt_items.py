@@ -133,6 +133,18 @@ def test_a_window_narrows_the_months_it_reads(api):
     assert (latte["spent"], latte["change"]) == ("1.15", "9.5")
 
 
+def test_a_receipt_bought_on_the_last_day_of_the_window_still_counts(api):
+    """Il giorno con l'ora ordina *dopo* il giorno nudo: la finestra se lo mangiava."""
+    receipt(api, store="EKOM CART", day="2026-11-30T10:30", items=[line("LATTE PS 1L", 1.20)])
+    page = api.get("/api/receipt-items").json()
+    latte = next(row for row in page["items"] if row["product"] == "Latte parzialmente scremato")
+    assert page["summary"]["receipts"] == 4
+    assert (latte["spent"], latte["last_seen"]) == ("4.40", "2026-11-30")
+    # La ricerca per sigla legge la stessa finestra: anche lei deve trovarlo.
+    found = api.get("/api/receipt-items", params={"q": "LATTE PS"}).json()["items"]
+    assert [row["product"] for row in found] == ["Latte parzialmente scremato"]
+
+
 def test_the_summary_counts_what_the_list_shows(api):
     page = api.get("/api/receipt-items").json()
     assert page["summary"] == {

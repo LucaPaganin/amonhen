@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.64 — dicembre 2026
+Versione 1.65 — dicembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -132,6 +132,10 @@ gesto chiedeva il nome di un conto che esisteva già e una regola per il resto.
 1.61 · i grafici su misura (sezione 5.21): metrica, lente, granularità, periodo e filtri scelti a mano,
 disegnati come linea, barre o area, e salvati come viste. La lente si riapre e ricalcola le cifre di
 oggi; le serie sono al massimo otto e il resto è *Altre*.
+1.65 · lo scontrino comprato oggi si vede (sezione 5.20): *Spesa per prodotto* chiude la finestra con la
+data nuda, e uno scontrino con l'ora — come li stampa quasi ogni cassa — ordina dopo quella data. Il
+confronto ora si fa sul giorno, quindi l'ultimo giorno della finestra contiene tutto quello che è stato
+comprato: prima se ne perdeva ogni riga, e la ricerca per sigla con lei.
 1.64 · un servizio nuovo trova le sessioni che sono già sul calendario (sezione 5.17): restava vuoto
 per sempre, e *Sincronizza* rispondeva zero eventi. La lettura porta solo le differenze, quindi un
 evento letto quando nessun servizio lo reclamava non tornava più; ora il token è legato anche ai
@@ -560,7 +564,7 @@ La spesa di tutti i giorni arriva dal supermercato come scontrino, e lo scontrin
 
 Lo scontrino dice anche *cosa* è stato comprato, e molti scontrini dicono come quel prodotto si comporta: quanto ne compri, quanto lo paghi, se sta salendo. La sezione **Spesa per prodotto** risponde a due domande sole — *quanto spendo di questo prodotto* e *sta diventando più caro?* — e non a tutte quelle che si possono immaginare su un carrello.
 
-**Il contratto di calcolo è dichiarato a schermo.** La finestra si sceglie (6, 12 o 24 mesi, oppure tutto) e la pagina dice in chiaro da quale giorno a quale giorno ha letto: «dal 01/12/2025 al 30/11/2026». La spesa di un prodotto è la somma delle sue righe al netto degli sconti stampati sotto; i pezzi sono la somma delle quantità; il prezzo unitario è la spesa divisa per i pezzi, ed è l'unico prezzo che due spese diverse si possono confrontare, perché un pacco da mezzo chilo e uno da un chilo non si paragonano a scatola chiusa. La variazione guarda il periodo precedente della stessa lunghezza, subito prima della finestra: se là il prodotto non c'era, la variazione non si scrive — un «+100%» perché prima non lo compravi sarebbe un numero vero e una bugia.
+**Il contratto di calcolo è dichiarato a schermo.** La finestra si sceglie (6, 12 o 24 mesi, oppure tutto) e la pagina dice in chiaro da quale giorno a quale giorno ha letto: «dal 01/12/2025 al 30/11/2026», e i due giorni sono inclusi. Lo scontrino porta l'ora quando il foglio la stampa, quindi il confronto si fa sul giorno e mai sul testo intero: il giorno con l'ora ordina dopo il giorno nudo, e una finestra che chiude oggi si mangiava lo scontrino comprato oggi (visto il 04/12/2026 con lo scontrino EKOM CART delle 10:30). La spesa di un prodotto è la somma delle sue righe al netto degli sconti stampati sotto; i pezzi sono la somma delle quantità; il prezzo unitario è la spesa divisa per i pezzi, ed è l'unico prezzo che due spese diverse si possono confrontare, perché un pacco da mezzo chilo e uno da un chilo non si paragonano a scatola chiusa. La variazione guarda il periodo precedente della stessa lunghezza, subito prima della finestra: se là il prodotto non c'era, la variazione non si scrive — un «+100%» perché prima non lo compravi sarebbe un numero vero e una bugia.
 
 **Quello che si vede è il carrello, non tutta la spesa.** La sezione legge solo le righe degli scontrini importati: la spesa alimentare dei movimenti comprende anche i negozi dove lo scontrino non si prende, quindi questa cifra è una parte della spesa, e la pagina lo dice. La riga di chiusura dà la spesa del periodo, gli sconti, i prodotti, gli scontrini letti e quanto pesano le righe senza alias — che restano contate e raggruppate sotto «Senza prodotto», perché quel denaro è stato speso anche se la sigla non ha ancora un nome.
 

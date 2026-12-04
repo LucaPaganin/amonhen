@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from amonhen.core.receipts import MATCH_AFTER_DAYS, MATCH_BEFORE_DAYS, receipt_day
 from amonhen.db import deferred_commits
+from amonhen.ledger.definitions import RECEIPT_DAY_SQL
 from amonhen.models import ReceiptDraft, format_decimal
 
 
@@ -79,13 +80,14 @@ class ReceiptsMixin:
         join cannot multiply the line and the net is the money actually paid.
         """
         return self.conn.execute(
-            """SELECT i.id, i.raw_description, i.quantity, i.unit_price, i.line_total,
+            f"""SELECT i.id, i.raw_description, i.quantity, i.unit_price, i.line_total,
                       COALESCE((SELECT SUM(d.amount) FROM receipt_discount d
                                 WHERE d.item_id = i.id), '0.00') AS discount,
                       r.id AS receipt_id, r.store_name, r.purchased_at
                FROM receipt_item i
                JOIN receipt r ON r.id = i.receipt_id
-               WHERE i.product_id IS ? AND r.purchased_at >= ? AND r.purchased_at <= ?
+               WHERE i.product_id IS ?
+                 AND {RECEIPT_DAY_SQL} >= ? AND {RECEIPT_DAY_SQL} <= ?
                ORDER BY r.purchased_at DESC, r.id DESC, i.line_no""",
             (product_id, start, end),
         ).fetchall()
@@ -292,23 +294,23 @@ class ReceiptsMixin:
         join would multiply the lines and the sums would be of the wrong rows.
         """
         lines = self.conn.execute(
-            """SELECT i.id, i.receipt_id, i.quantity, i.line_total, i.not_for_sale,
+            f"""SELECT i.id, i.receipt_id, i.quantity, i.line_total, i.not_for_sale,
                       p.id AS product_id, p.name AS product, c.name AS category,
                       r.purchased_at, r.store_name
                FROM receipt_item i
                JOIN receipt r ON r.id = i.receipt_id
                LEFT JOIN product p ON p.id = i.product_id
                LEFT JOIN accounts c ON c.id = p.category_id
-               WHERE r.purchased_at >= ? AND r.purchased_at <= ?
+               WHERE {RECEIPT_DAY_SQL} >= ? AND {RECEIPT_DAY_SQL} <= ?
                ORDER BY r.purchased_at, r.id, i.line_no""",
             (start, end),
         ).fetchall()
         discounts = self.conn.execute(
-            """SELECT d.item_id, d.amount
+            f"""SELECT d.item_id, d.amount
                FROM receipt_discount d
                JOIN receipt_item i ON i.id = d.item_id
                JOIN receipt r ON r.id = i.receipt_id
-               WHERE r.purchased_at >= ? AND r.purchased_at <= ?
+               WHERE {RECEIPT_DAY_SQL} >= ? AND {RECEIPT_DAY_SQL} <= ?
                ORDER BY d.item_id, d.id""",
             (start, end),
         ).fetchall()

@@ -52,6 +52,13 @@ SPENDING_SQL = f"""(CAST(t.amount AS REAL) < 0
 # never a spending of its own: not rare, not essential, not a row among the categories.
 CONTRIBUTION_SQL = "a.contribution = 1"
 
+# The day a receipt was bought, as a comparison against a window's two bare dates.
+# `purchased_at` carries the time whenever the paper printed one, and the text of a
+# day with a time sorts *after* the bare day, so `purchased_at <= '2026-12-04'` threw
+# away everything bought on the last day of the window — today's receipt, always.
+# The only definition, and it expects the receipt as `r`.
+RECEIPT_DAY_SQL = "substr(r.purchased_at, 1, 10)"
+
 # What waits in the review bucket: a posting on the `Uncategorized` category, and
 # no leg of a transfer — linking a pair moves a leg's posting to the clearing
 # account, which is virtual.

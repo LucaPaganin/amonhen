@@ -19,6 +19,7 @@ from decimal import Decimal
 
 from amonhen.core.receipts import SIMILAR_SIGLA, sigla_similarity
 from amonhen.ledger import Ledger
+from amonhen.ledger.definitions import RECEIPT_DAY_SQL
 
 # La finestra che una persona sceglie: mesi interi fino a oggi. Zero è tutto.
 WINDOWS = (6, 12, 24)
@@ -296,11 +297,11 @@ def _products_from_sigla(
     return {
         row["product_id"]
         for row in ledger.conn.execute(
-            """SELECT DISTINCT i.product_id
+            f"""SELECT DISTINCT i.product_id
                FROM receipt_item i
                JOIN receipt r ON r.id = i.receipt_id
                WHERE lower(i.raw_description) LIKE ?
-                 AND r.purchased_at >= ? AND r.purchased_at <= ?""",
+                 AND {RECEIPT_DAY_SQL} >= ? AND {RECEIPT_DAY_SQL} <= ?""",
             (f"%{text}%", start.isoformat(), end.isoformat()),
         )
     }
