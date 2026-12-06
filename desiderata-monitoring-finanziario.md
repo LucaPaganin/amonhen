@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.65 — dicembre 2026
+Versione 1.66 — dicembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -150,6 +150,11 @@ o attribuire una sigla, entrambe ripuntando anche le righe già importate.
 **Spesa per prodotto** la serie dei mesi diventa un grafico con gli assi e il puntatore. I mesi senza
 quel prodotto restano fuori, e la schermata lo dice. La finestra scelta come *Tutto* non si annuncia
 più «dal 01/01/1970» — una data che nessuno ha letto — ma «tutti gli scontrini importati, fino al …».
+1.66 · i filtri di *Spesa per prodotto* vanno dietro un comando (sezione 5.20): entrando si vede la lista,
+e la finestra, la ricerca e la categoria stanno dietro *Filtri*, che dice quante scelte sono attive. Il
+periodo letto resta scritto a schermo anche a filtri chiusi, e le spiegazioni stanno in *Come leggo questi
+numeri*. La spesa in righe senza prodotto si spiega a parole: la descrizione stampata esiste, il prodotto a
+cui appartiene no.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -573,6 +578,10 @@ Lo scontrino dice anche *cosa* è stato comprato, e molti scontrini dicono come 
 **La scheda di un prodotto mostra gli scontrini dietro i numeri.** La riga della lista dà gli aggregati; aprendo *Scheda* si vede il prodotto solo: gli stessi numeri — la stessa aritmetica, non un secondo conto — il grafico del prezzo mese per mese, e l'elenco degli acquisti con la data, il negozio, la **sigla come la stampa il foglio**, i pezzi, il prezzo al pezzo e la riga al netto degli sconti. Gli acquisti si paginano: non sono un muro di testo. La ricerca della lista guarda anche la sigla stampata, perché chi ricorda «BUC.TON» non deve sapere che quel prodotto l'abbiamo chiamato «Bucatini tonno/carciofi».
 
 **I doppioni si sospettano, non si uniscono.** Due sigle che si leggono quasi uguale — punteggiatura, spazi doppi e i caratteri che lo stampo confonde (0/O, 1/l/I, 2/Z, 5/S, 8/B) — sono lo stesso articolo entrato due volte: capita con l'OCR incerto e con i fogli di negozi diversi. La scheda elenca i sospetti, con quanto si somigliano in percentuale, e distingue due casi: un **altro prodotto** da unire a questo, e una **sigla senza alias** da attribuire a questo prodotto. L'unione la decide una persona: due formati o due gusti si somigliano, e unirli in automatico sarebbe un danno silenzioso. L'azione però è completa — unire due prodotti sposta le loro sigle **e le righe già importate**, e attribuire una sigla ripunta le righe che la portano — perché `receipt_item.product_id` si scrive all'import e sistemare il solo alias lascerebbe lo storico diviso: era il difetto per cui correggere una lettura sbagliata non serviva a niente.
+
+**I filtri stanno dietro un comando, la finestra resta a schermo.** Entrando nella schermata si vede la lista, non quattro selettori: la finestra, la ricerca e la categoria stanno dietro il pulsante *Filtri*, che dichiara quante scelte sono attive (la finestra di base, dodici mesi, non conta come filtro) e offre *Togli i filtri*. Chiudere il comando non nasconde il contratto: la pagina scrive sempre la finestra che ha letto, la categoria e la ricerca in corso, e le spiegazioni — il prezzo unitario, la variazione, che questa è la spesa del carrello — stanno in una divulgazione *Come leggo questi numeri*, non in un muro di testo sopra i numeri.
+
+**Le righe senza prodotto si spiegano a parole, non con la parola «alias».** La riga di chiusura dice quanto pesa la spesa in righe senza prodotto, e la lista ha una riga *Senza prodotto* che dice perché: ogni riga di scontrino arriva con la descrizione com'è stampata, e un alias è la regola che dice a quale prodotto quella descrizione appartiene. Senza, la riga resta contata ma non entra in nessun prodotto. Il rimedio sta dove si fa: la scheda del prodotto, che attribuisce una sigla a un prodotto esistente e ripunta anche le righe già importate (sezione 5.19).
 
 *Fatto quando*: con almeno due mesi di scontrini, un prodotto comprato più volte mostra la sua serie, il prezzo unitario dell'ultima volta e la variazione contro il periodo prima; cercando «latte» resta il latte solo, e nessuna cifra compare senza che la pagina dica da che giorno a che giorno l'ha letta. Aprendo la scheda si vedono gli scontrini che compongono la cifra; una sigla letta male compare fra i sospetti, e attribuirla o unire due prodotti cambia i numeri **e** lo storico, non solo l'etichetta.
 

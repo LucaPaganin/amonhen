@@ -13,14 +13,19 @@ const WINDOWS = [
   { months: 0, label: "Tutto" },
 ] as const;
 
+/** The window a person asks for when they ask for nothing: it is not a filter, it is the default. */
+const DEFAULT_MONTHS = 12;
+
 /** What the receipts say, product by product: what it cost, how much of it, where the price is going. */
 export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
   const [page, setPage] = useState<ReceiptItemsPage | null>(null);
-  const [months, setMonths] = useState<number>(12);
+  const [months, setMonths] = useState<number>(DEFAULT_MONTHS);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // I filtri stanno dietro il comando: entrando nella schermata la lista si vede subito.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // La scheda aperta: null è chiusa, e `undefined` dentro la scheda è «Senza prodotto».
   const [sheet, setSheet] = useState<{ open: boolean; productId: number | null }>({
     open: false,
@@ -58,6 +63,16 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
     }
   };
 
+  // Quello che il comando dichiara: la finestra scelta non è un filtro, quindi non si conta.
+  const activeFilters =
+    (months === DEFAULT_MONTHS ? 0 : 1) + (query.trim() === "" ? 0 : 1) + (category === "" ? 0 : 1);
+
+  const clearFilters = () => {
+    setMonths(DEFAULT_MONTHS);
+    setQuery("");
+    setCategory("");
+  };
+
   return (
     <section className="screen">
       <header className="screen__header">
@@ -68,7 +83,75 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
             il prezzo sta salendo.
           </p>
         </div>
+        <div className="screen__actions">
+          <button
+            type="button"
+            className="button"
+            aria-expanded={filtersOpen}
+            aria-controls="items-filters"
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            {activeFilters === 0 ? "Filtri" : `Filtri · ${activeFilters}`}
+          </button>
+        </div>
       </header>
+
+      {filtersOpen ? (
+        <section className="panel" id="items-filters">
+          <div className="field">
+            <span className="filters__caption">Periodo</span>
+            <div className="filters__chips" role="group" aria-label="Periodo">
+              {WINDOWS.map((choice) => (
+                <button
+                  key={choice.months}
+                  type="button"
+                  aria-pressed={months === choice.months}
+                  className={
+                    months === choice.months ? "chip chip--toggle chip--on" : "chip chip--toggle"
+                  }
+                  onClick={() => setMonths(choice.months)}
+                >
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="items-search">Cerca un prodotto</label>
+            <input
+              id="items-search"
+              className="input"
+              value={query}
+              placeholder="es. latte, olio, cracker"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="items-category">Categoria</label>
+            <select
+              id="items-category"
+              className="input"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              <option value="">Tutte le categorie</option>
+              {categories.map((row) => (
+                <option key={row.name} value={row.name}>
+                  {row.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {activeFilters === 0 ? null : (
+            <button type="button" className="button button--ghost" onClick={clearFilters}>
+              Togli i filtri
+            </button>
+          )}
+        </section>
+      ) : null}
 
       {error !== null ? (
         <div className="state state--error" role="alert">
@@ -85,41 +168,14 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
 
       {page !== null ? (
         <section className="panel">
-          <div className="filters__chips" role="group" aria-label="Periodo">
-            {WINDOWS.map((choice) => (
-              <button key={choice.months} type="button" aria-pressed={months === choice.months}
-                className={months === choice.months ? "chip chip--toggle chip--on" : "chip chip--toggle"}
-                onClick={() => setMonths(choice.months)}>
-                {choice.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="field">
-            <label htmlFor="items-search">Cerca un prodotto</label>
-            <input id="items-search" className="input" value={query}
-              placeholder="es. latte, olio, cracker"
-              onChange={(event) => setQuery(event.target.value)} />
-          </div>
-
-          <div className="field">
-            <label htmlFor="items-category">Categoria</label>
-            <select id="items-category" className="input" value={category}
-              onChange={(event) => setCategory(event.target.value)}>
-              <option value="">Tutte le categorie</option>
-              {categories.map((row) => (
-                <option key={row.name} value={row.name}>{row.name}</option>
-              ))}
-            </select>
-          </div>
-
+          {/* La finestra dichiarata resta a schermo anche a filtri chiusi: il comando può
+              nascondere i selettori, non il periodo che la pagina ha letto. */}
           <p className="hint">
-            Leggo{" "}
-            {page.period.months === 0 ? page.period.text : `gli scontrini ${page.period.text}`}. La
-            spesa è al netto degli sconti; il prezzo unitario è
-            la spesa divisa per i pezzi, ed è quello che si confronta fra un mese e l'altro. La variazione
-            guarda il periodo precedente uguale
-            {page.period.months === 0 ? "" : ` (dal ${italian(page.previous.from)} al ${italian(page.previous.to)})`}.
+            {page.period.months === 0
+              ? `Ho letto ${page.period.text}.`
+              : `Ho letto gli scontrini ${page.period.text}.`}{" "}
+            {category === "" ? "Tutte le categorie" : `Categoria ${category}`}
+            {query.trim() === "" ? "" : ` · ricerca «${query.trim()}»`}.
           </p>
 
           <div className="summary-strip">
@@ -129,10 +185,48 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
             <span><strong>{page.summary.receipts}</strong> scontrini</span>
             {page.summary.unmapped_lines_spent === "0.00" ? null : (
               <span>
-                <strong>{formatAmount(page.summary.unmapped_lines_spent)}</strong> su sigle senza alias
+                <strong>{formatAmount(page.summary.unmapped_lines_spent)}</strong> su righe senza
+                prodotto
               </span>
             )}
           </div>
+
+          <details className="metric-help">
+            <summary>Come leggo questi numeri</summary>
+            <ul className="metric-help__list">
+              <li>
+                La spesa è quella del <strong>carrello</strong>, non tutta quella alimentare: contano
+                solo gli scontrini importati, e i negozi dove lo scontrino non si prende non ci sono.
+              </li>
+              <li>
+                La spesa di un prodotto è la somma delle sue righe al netto degli sconti stampati
+                sotto. Il <strong>prezzo unitario</strong> è la spesa divisa per i pezzi, ed è
+                l'unico prezzo che due spese si possono confrontare: un pacco da mezzo chilo e uno da
+                un chilo non si paragonano a scatola chiusa.
+              </li>
+              <li>
+                La variazione guarda il periodo precedente della stessa lunghezza
+                {page.period.months === 0
+                  ? ""
+                  : ` (dal ${italian(page.previous.from)} al ${italian(page.previous.to)})`}
+                . Se là il prodotto non c'era, la variazione non si scrive: un «+100%» perché prima
+                non lo compravi sarebbe un numero vero e una bugia.
+              </li>
+              <li>
+                <strong>«Senza prodotto»</strong> raccoglie le righe la cui sigla non ha ancora un
+                prodotto. Ogni riga di scontrino arriva con la descrizione com'è stampata — «YOG.FAGE
+                TOT 2% 150G», «SNACK PAPRIKA GR.60 RISO SCOTT» — e un <strong>alias</strong> è la
+                regola che dice a quale prodotto quella sigla appartiene. Senza alias la riga resta
+                contata nella spesa ma non entra in nessun prodotto: quella cifra è il lavoro di
+                alias che manca, non un errore di import.
+              </li>
+              <li>
+                Un alias si scrive dalla schermata <strong>Scheda</strong> del prodotto, dove le sigle
+                senza nome si attribuiscono a un prodotto che esiste già; e vale anche per le righe
+                già importate, che vengono ripuntate.
+              </li>
+            </ul>
+          </details>
 
           {page.items.length === 0 ? (
             <p className="state">
@@ -147,9 +241,11 @@ export function ReceiptItemsScreen({ refreshToken }: { refreshToken: number }) {
                 return (
                   <li key={key} className="flag-row account-row">
                     <div className="account-row__name">
-                      {row.product ?? "Senza prodotto (sigla senza alias)"}
+                      {row.product ?? "Senza prodotto"}
                       <span className="hint">
-                        {row.category ?? "nessuna categoria"}
+                        {row.product === null
+                          ? "la sigla stampata non ha ancora un alias"
+                          : (row.category ?? "nessuna categoria")}
                         {row.shops.length === 0 ? "" : ` · ${row.shops.join(", ")}`}
                         {` · ${row.receipts} scontrin${row.receipts === 1 ? "o" : "i"}`}
                         {row.last_seen === null ? "" : ` · ultimo ${formatDateWithYear(row.last_seen)}`}
