@@ -266,3 +266,49 @@ def test_an_alias_without_a_sigla_is_refused(api):
         "/api/product-aliases", json={"raw_description": "  ", "product": "Latte", "category": "Alimentari"}
     )
     assert answer.status_code == 422
+
+
+# -- la cancellazione --------------------------------------------------------------
+
+
+def test_deleting_a_receipt_takes_its_lines_and_leaves_the_movement(api):
+    """Uno scontrino che non dirà mai niente esce dal ledger; il denaro resta speso."""
+    created = api.post("/api/receipts", json=body())
+    assert created.status_code == 201, created.text
+    receipt_id = created.json()["id"]
+    movement = created.json()["movement"]["id"]
+    assert receipt_id is not None and movement is not None
+
+    removed = api.delete(f"/api/receipts/{receipt_id}")
+
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["deleted"] == {
+        "id": receipt_id,
+        "store": "Ipercoop Il Gabbiano",
+        "datetime": "2026-11-29T18:42",
+        "subtotal": "51.00",
+        "lines": 2,
+        "discounts": 1,
+        "movement_id": movement,
+        "paperless_document_id": 42,
+    }
+    assert api.get(f"/api/receipts/{receipt_id}").status_code == 404
+    assert api.get("/api/receipt-items?months=0").json()["summary"]["receipts"] == 0
+    # Il movimento è ancora nel ledger: cancellare la carta non cancella la spesa.
+    still = api.get(f"/api/transactions/{movement}")
+    assert still.status_code == 200, still.text
+
+
+def test_the_same_receipt_can_be_imported_again_after_deleting_it(api):
+    """La riga cancellata libera la chiave del doppione: una lettura sbagliata si rifà."""
+    first = api.post("/api/receipts", json=body()).json()
+    assert api.post("/api/receipts", json=body()).status_code == 409
+
+    assert api.delete(f"/api/receipts/{first['id']}").status_code == 200
+
+    again = api.post("/api/receipts", json=body())
+    assert again.status_code == 201, again.text
+
+
+def test_deleting_a_receipt_that_does_not_exist_is_a_404(api):
+    assert api.delete("/api/receipts/9999").status_code == 404

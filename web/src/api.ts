@@ -302,6 +302,12 @@ export const onlineApi = {
       `/receipt-products/${productId}`,
       { name },
     ),
+  deleteReceipt: (receiptId: number) =>
+    send<{ ok: boolean; deleted: { id: number; lines: number; discounts: number; movement_id: number | null } }>(
+      "DELETE",
+      `/receipts/${receiptId}`,
+      {},
+    ),
   searchDocuments: (query: string) =>
     get<{ configured: boolean; items: PaperlessHit[] }>(
       `/documents/search?q=${encodeURIComponent(query)}`,

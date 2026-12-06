@@ -87,5 +87,8 @@ from __future__ import annotations
 # `POST /api/receipt-products/merge` and `/sigle`, which rewrite the lines already
 # imported; a receipt row and an alias now carry `product_id`. 55 is the rename of
 # a product (desiderata 5.20): `PATCH /api/receipt-products/{id}`, for a name read
-# wrong, which leaves the printed sigla and the lines where they are.
-API_VERSION = 55
+# wrong, which leaves the printed sigla and the lines where they are. 56 is the
+# deletion of a receipt (desiderata 5.19): `DELETE /api/receipts/{id}`, which takes
+# the lines and the discounts out of the ledger and leaves the photo and the
+# movement where they are.
+API_VERSION = 56

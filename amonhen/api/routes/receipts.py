@@ -10,6 +10,7 @@ choice.
 """
 from __future__ import annotations
 
+import logging
 from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Query
@@ -39,6 +40,9 @@ from amonhen.models import (
     ReceiptStore,
     format_decimal,
 )
+
+
+log = logging.getLogger("amonhen.api")
 
 
 def _product_payload(ledger: Ledger, product_id: int | None) -> dict:
@@ -213,6 +217,25 @@ def build(ctx: AppContext) -> APIRouter:
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             return {"ok": True, "product": _product_payload(ledger, product_id)}
+
+    @router.delete("/api/receipts/{receipt_id}")
+    def delete_receipt(receipt_id: int) -> dict:
+        """Uno scontrino esce dal ledger: righe e sconti via, foto e movimento restano.
+
+        È il gesto per gli scontrini che nell'analisi per prodotto non diranno mai
+        niente — un mobile, un trapano: righe che nessun alias spiegherà, contate
+        sotto «Senza prodotto» come lavoro che manca.
+        """
+        with ledger_scope() as ledger:
+            try:
+                removed = ledger.delete_receipt(receipt_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            log.info(
+                "scontrino %s cancellato: %s righe, %s sconti, movimento %s intatto",
+                removed["id"], removed["lines"], removed["discounts"], removed["movement_id"],
+            )
+            return {"ok": True, "deleted": removed}
 
     @router.get("/api/receipts/{receipt_id}")
     def read_receipt(receipt_id: int) -> dict:

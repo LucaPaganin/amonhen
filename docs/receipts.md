@@ -29,6 +29,15 @@ Part of what `CLAUDE.md` says before changing code. A rule that changes changes 
   un nome che esiste è un 422 con la frase che dice cosa fare («due nomi uguali sono un'unione»),
   non una fusione silenziosa. La scheda scrive il nome nella stessa `details` che chiude la lista,
   quindi rinominare non aggiunge un altro comando alla schermata.
+- **Uno scontrino si cancella, il movimento no (5.19).** `ledger.receipts.delete_receipt` toglie la
+  riga di `receipt`, e le righe e gli sconti se ne vanno per cascata (`receipt_item`,
+  `receipt_discount` hanno `ON DELETE CASCADE`, e `connect` accende `PRAGMA foreign_keys`): non
+  serve cancellare a mano, e un delete fatto a mano lascerebbe righe orfane. Il movimento pagato
+  resta nel ledger — cancellare la carta non cancella la spesa — e la foto resta in Paperless; la
+  riga del documento ricompare in *Documenti* senza collegamento, ed è la cosa da dire all'utente
+  prima che la scopra. La chiave del doppione (negozio, momento, subtotale) è calcolata dalle righe,
+  quindi dopo la cancellazione lo stesso scontrino si può reimportare: è la via per rifare un import
+  letto male.
 - **La scheda di un prodotto legge la stessa finestra e la stessa aritmetica della riga (5.20).**
   `services/receipt_items.product_card` chiama `_readings` e `_payload` come la lista, quindi non può
   dire un numero diverso da quello da cui si è aperta; in più restituisce `purchases` (data, negozio,

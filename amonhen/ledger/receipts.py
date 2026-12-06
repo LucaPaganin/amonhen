@@ -140,6 +140,47 @@ class ReceiptsMixin:
         with self.conn:
             self.conn.execute("UPDATE product SET name = ? WHERE id = ?", (clean, product_id))
 
+    def delete_receipt(self, receipt_id: int) -> dict:
+        """Uno scontrino esce dal ledger; la foto e il movimento restano dove sono.
+
+        Serve per gli scontrini che nell'analisi per prodotto non diranno mai niente —
+        un mobile, un trapano: righe che nessun alias spiegherà, contate sotto «Senza
+        prodotto» come lavoro che manca. Cancellare lo scontrino toglie le sue righe e
+        gli sconti stampati sotto (per cascata) e lascia il movimento al suo posto: il
+        denaro è uscito lo stesso, e il documento resta in Paperless. Senza la riga,
+        la chiave del doppione (negozio, momento, subtotale) è libera: lo stesso
+        scontrino si può reimportare se la lettura era sbagliata.
+        """
+        row = self.conn.execute(
+            """SELECT id, store_name, purchased_at, subtotal, transaction_id,
+                      paperless_document_id
+               FROM receipt WHERE id = ?""",
+            (receipt_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"nessuno scontrino {receipt_id}")
+        lines = self.conn.execute(
+            "SELECT COUNT(*) FROM receipt_item WHERE receipt_id = ?", (receipt_id,)
+        ).fetchone()[0]
+        discounts = self.conn.execute(
+            """SELECT COUNT(*) FROM receipt_discount d
+               JOIN receipt_item i ON i.id = d.item_id
+               WHERE i.receipt_id = ?""",
+            (receipt_id,),
+        ).fetchone()[0]
+        with self.conn:
+            self.conn.execute("DELETE FROM receipt WHERE id = ?", (receipt_id,))
+        return {
+            "id": receipt_id,
+            "store": row["store_name"],
+            "datetime": row["purchased_at"],
+            "subtotal": row["subtotal"],
+            "lines": lines,
+            "discounts": discounts,
+            "movement_id": row["transaction_id"],
+            "paperless_document_id": row["paperless_document_id"],
+        }
+
     def attach_sigla(self, *, product_id: int, raw_description: str, created_at: str) -> int:
         """Una sigla diventa questo prodotto, e le righe già importate la seguono.
 

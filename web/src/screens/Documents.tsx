@@ -363,7 +363,16 @@ export function DocumentsScreen({ refreshToken }: { refreshToken: number }) {
                       />
                     ) : null}
                     {isReceipt && openReceipt === row.receipt_id ? (
-                      <ReceiptLines receipt={receipt} />
+                      <ReceiptLines
+                        receipt={receipt}
+                        onError={setError}
+                        onDeleted={async (righe) => {
+                          setNotice(`«${row.title}» eliminato: ${righe} righe fuori dal ledger`);
+                          setOpenReceipt(null);
+                          setReceipt(null);
+                          await reload();
+                        }}
+                      />
                     ) : null}
                   </div>
                 </li>
@@ -389,10 +398,33 @@ function ruleOf(rules: DocumentRule[], issuer: string | null): DocumentRule | nu
 }
 
 /** The lines of one receipt, as the paper printed them, with what the discounts took off. */
-function ReceiptLines({ receipt }: { receipt: ReceiptDetail | null }) {
+function ReceiptLines({
+  receipt,
+  onDeleted,
+  onError,
+}: {
+  receipt: ReceiptDetail | null;
+  /** Lo scontrino non c'è più: la lista si rilegge e la riga aperta si chiude. */
+  onDeleted: (righe: number) => void;
+  onError: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
   if (receipt === null) {
     return <p className="hint" aria-busy="true">Leggo le righe…</p>;
   }
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      const answer = await api.deleteReceipt(receipt.id);
+      onDeleted(answer.deleted.lines);
+    } catch (err) {
+      onError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="services__picker">
       <p className="hint">
@@ -422,6 +454,18 @@ function ReceiptLines({ receipt }: { receipt: ReceiptDetail | null }) {
         ))}
       </ul>
       <p className="hint">{receipt.match.text}.</p>
+      <details className="account-row__more">
+        <summary>Elimina questo scontrino</summary>
+        <p className="hint">
+          Escono dal ledger le {receipt.items.length} righe e gli sconti stampati sotto: lo scontrino
+          non conterà più in <em>Spesa per prodotto</em>. La foto resta in Paperless e il movimento
+          resta nel ledger — il denaro è uscito lo stesso — quindi in questa lista il documento
+          comparirà senza collegamento. Non si torna indietro.
+        </p>
+        <button type="button" className="button" disabled={busy} onClick={() => void remove()}>
+          {busy ? "Elimino…" : "Elimina lo scontrino"}
+        </button>
+      </details>
     </div>
   );
 }
