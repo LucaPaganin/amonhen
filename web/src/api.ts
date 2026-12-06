@@ -296,6 +296,12 @@ export const onlineApi = {
     }),
   attachSigla: (productId: number, sigla: string) =>
     send<{ ok: boolean; lines: number }>("POST", `/receipt-products/${productId}/sigle`, { sigla }),
+  renameProduct: (productId: number, name: string) =>
+    send<{ ok: boolean; product: { id: number | null; name: string | null; category: string | null } }>(
+      "PATCH",
+      `/receipt-products/${productId}`,
+      { name },
+    ),
   searchDocuments: (query: string) =>
     get<{ configured: boolean; items: PaperlessHit[] }>(
       `/documents/search?q=${encodeURIComponent(query)}`,

@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.66 — dicembre 2026
+Versione 1.67 — dicembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -155,6 +155,10 @@ e la finestra, la ricerca e la categoria stanno dietro *Filtri*, che dice quante
 periodo letto resta scritto a schermo anche a filtri chiusi, e le spiegazioni stanno in *Come leggo questi
 numeri*. La spesa in righe senza prodotto si spiega a parole: la descrizione stampata esiste, il prodotto a
 cui appartiene no.
+1.67 · il nome di un prodotto si corregge (sezione 5.20): la scheda ha *Rinomina questo prodotto*, perché un
+nome letto male non è una cosa da unire a un'altra. `PATCH /api/receipt-products/{id}` cambia il nome e
+nient'altro — la sigla stampata resta quella del foglio, righe e cifre non si muovono — e un nome che esiste
+già si rifiuta (422) invece di fondere due prodotti.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -582,6 +586,8 @@ Lo scontrino dice anche *cosa* è stato comprato, e molti scontrini dicono come 
 **I filtri stanno dietro un comando, la finestra resta a schermo.** Entrando nella schermata si vede la lista, non quattro selettori: la finestra, la ricerca e la categoria stanno dietro il pulsante *Filtri*, che dichiara quante scelte sono attive (la finestra di base, dodici mesi, non conta come filtro) e offre *Togli i filtri*. Chiudere il comando non nasconde il contratto: la pagina scrive sempre la finestra che ha letto, la categoria e la ricerca in corso, e le spiegazioni — il prezzo unitario, la variazione, che questa è la spesa del carrello — stanno in una divulgazione *Come leggo questi numeri*, non in un muro di testo sopra i numeri.
 
 **Le righe senza prodotto si spiegano a parole, non con la parola «alias».** La riga di chiusura dice quanto pesa la spesa in righe senza prodotto, e la lista ha una riga *Senza prodotto* che dice perché: ogni riga di scontrino arriva con la descrizione com'è stampata, e un alias è la regola che dice a quale prodotto quella descrizione appartiene. Senza, la riga resta contata ma non entra in nessun prodotto. Il rimedio sta dove si fa: la scheda del prodotto, che attribuisce una sigla a un prodotto esistente e ripunta anche le righe già importate (sezione 5.19).
+
+**Un nome letto male si corregge, non si unisce.** Il nome di un prodotto è un'etichetta, e come tutte le etichette si sbaglia: «Sfoglia Lavello Rana» per «Sfogliavelo Rana» (corretto il 06/12/2026, leggendo la sigla `SFOGLI LAVELO RANA` a orecchio). La scheda ha *Rinomina questo prodotto*, che cambia il nome e nient'altro: la sigla stampata sullo scontrino resta quella del foglio — è la prova di cosa ha letto l'OCR — e righe, alias e cifre restano dov'erano, perché il nome nuovo vale anche per gli acquisti già importati. Il nome è unico: rinominare su un nome che esiste già si rifiuta (422) invece di fondere i due, perché due prodotti con lo stesso nome sono un'unione e un'unione la decide una persona.
 
 *Fatto quando*: con almeno due mesi di scontrini, un prodotto comprato più volte mostra la sua serie, il prezzo unitario dell'ultima volta e la variazione contro il periodo prima; cercando «latte» resta il latte solo, e nessuna cifra compare senza che la pagina dica da che giorno a che giorno l'ha letta. Aprendo la scheda si vedono gli scontrini che compongono la cifra; una sigla letta male compare fra i sospetti, e attribuirla o unire due prodotti cambia i numeri **e** lo storico, non solo l'etichetta.
 

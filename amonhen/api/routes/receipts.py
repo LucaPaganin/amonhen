@@ -18,6 +18,7 @@ from amonhen.api.context import AppContext
 from amonhen.api.schemas import (
     ProductAliasRequest,
     ProductMergeRequest,
+    ProductRenameRequest,
     ProductSiglaRequest,
     ReceiptRequest,
 )
@@ -200,6 +201,18 @@ def build(ctx: AppContext) -> APIRouter:
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             return {"ok": True, "lines": lines, "product": _product_payload(ledger, product_id)}
+
+    @router.patch("/api/receipt-products/{product_id}")
+    def rename_product(product_id: int, body: ProductRenameRequest) -> dict:
+        """Il nome di un prodotto si corregge; le sigle stampate e le righe restano dov'erano."""
+        with ledger_scope() as ledger:
+            try:
+                ledger.rename_product(product_id, body.name)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            return {"ok": True, "product": _product_payload(ledger, product_id)}
 
     @router.get("/api/receipts/{receipt_id}")
     def read_receipt(receipt_id: int) -> dict:

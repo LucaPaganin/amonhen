@@ -52,6 +52,12 @@ class ProductSiglaRequest(BaseModel):
     sigla: str
 
 
+class ProductRenameRequest(BaseModel):
+    """The name a product should be called: the sigla on the paper does not change."""
+
+    name: str
+
+
 class ChartViewRequest(BaseModel):
     """A saved chart: a name and the lens that produced it."""
 

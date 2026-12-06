@@ -318,3 +318,45 @@ def test_a_product_is_not_merged_into_itself(api):
     latte = latte_id(api)
     answer = api.post("/api/receipt-products/merge", json={"source": latte, "target": latte})
     assert answer.status_code == 422
+
+
+def test_renaming_a_product_keeps_the_sigla_and_the_lines(api):
+    """Un nome letto male si corregge: la sigla stampata resta quella del foglio."""
+    latte = latte_id(api)
+
+    renamed = api.patch(f"/api/receipt-products/{latte}", json={"name": "Latte PS intero"})
+
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["product"]["name"] == "Latte PS intero"
+    card = api.get("/api/receipt-products", params={"product_id": latte}).json()
+    # I numeri non si muovono, e le righe portano ancora la sigla del foglio.
+    assert card["product"]["name"] == "Latte PS intero"
+    assert card["summary"]["spent"] == "3.20"
+    assert {row["sigla"] for row in card["purchases"]} == {"LATTE PS 1L"}
+    assert next(row for row in rows(api) if row["product_id"] == latte)["product"] == (
+        "Latte PS intero"
+    )
+
+
+def test_renaming_a_product_onto_another_name_is_refused(api):
+    """Due prodotti con lo stesso nome sono un'unione, e un'unione la decide una persona."""
+    burro = api.post("/api/product-aliases", json={
+        "raw_description": "BURRO 250G", "product": "Burro", "category": "Alimentari",
+    })
+    assert burro.status_code == 201
+    receipt(api, store="Conad City", day="2026-11-25", items=[line("BURRO 250G", 2.40)])
+    burro_id = next(row["product_id"] for row in rows(api) if row["product"] == "Burro")
+
+    # Il confronto è senza maiuscole: «latte PARZIALMENTE scremato» è il latte che c'è già.
+    answer = api.patch(
+        f"/api/receipt-products/{burro_id}", json={"name": "latte PARZIALMENTE scremato"}
+    )
+
+    assert answer.status_code == 422
+    assert api.get("/api/receipt-products", params={"product_id": burro_id}).json()["product"][
+        "name"
+    ] == "Burro"
+
+
+def test_renaming_a_product_that_does_not_exist_is_a_404(api):
+    assert api.patch("/api/receipt-products/9999", json={"name": "Niente"}).status_code == 404

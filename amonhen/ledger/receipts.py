@@ -116,6 +116,30 @@ class ReceiptsMixin:
             self.conn.execute("DELETE FROM product WHERE id = ?", (source_id,))
         return {"aliases": aliases, "lines": lines}
 
+    def rename_product(self, product_id: int, name: str) -> None:
+        """Un prodotto si chiama diversamente; la sigla stampata resta quella del foglio.
+
+        Rinomina è il gesto che serve quando un nome è stato letto male: unire due
+        prodotti direbbe che la stessa cosa era entrata due volte, e sposterebbe
+        righe che non c'era bisogno di spostare. Il nome è un'etichetta, e le
+        etichette si correggono.
+        """
+        if self.product_name(product_id) is None:
+            raise KeyError(f"prodotto {product_id} inesistente")
+        clean = " ".join(name.split())
+        if not clean:
+            raise ValueError("un prodotto senza nome non si cerca e non si legge")
+        other = self.conn.execute(
+            "SELECT id FROM product WHERE lower(name) = lower(?) AND id != ?",
+            (clean, product_id),
+        ).fetchone()
+        if other is not None:
+            raise ValueError(
+                f"esiste già un prodotto «{clean}»: due nomi uguali sono un'unione, non una rinomina"
+            )
+        with self.conn:
+            self.conn.execute("UPDATE product SET name = ? WHERE id = ?", (clean, product_id))
+
     def attach_sigla(self, *, product_id: int, raw_description: str, created_at: str) -> int:
         """Una sigla diventa questo prodotto, e le righe già importate la seguono.
 

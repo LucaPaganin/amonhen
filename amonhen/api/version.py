@@ -85,5 +85,7 @@ from __future__ import annotations
 # product card (desiderata 5.20): `GET /api/receipt-products` with the purchases
 # behind the numbers and the sigle that look like duplicates, plus
 # `POST /api/receipt-products/merge` and `/sigle`, which rewrite the lines already
-# imported; a receipt row and an alias now carry `product_id`.
-API_VERSION = 54
+# imported; a receipt row and an alias now carry `product_id`. 55 is the rename of
+# a product (desiderata 5.20): `PATCH /api/receipt-products/{id}`, for a name read
+# wrong, which leaves the printed sigla and the lines where they are.
+API_VERSION = 55

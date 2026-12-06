@@ -30,6 +30,8 @@ export function ProductSheet({ open, productId, months, onClose, onChanged }: Pr
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Il nome come lo sta scrivendo: la scheda apre la casella col nome di adesso. */
+  const [nameDraft, setNameDraft] = useState("");
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -48,6 +50,7 @@ export function ProductSheet({ open, productId, months, onClose, onChanged }: Pr
       .then((loaded) => {
         setCard(loaded);
         setPurchases(loaded.purchases);
+        setNameDraft(loaded.product.name ?? "");
       })
       .catch((failure) => setError(errorMessage(failure)));
   }, [open, productId, months]);
@@ -120,8 +123,27 @@ export function ProductSheet({ open, productId, months, onClose, onChanged }: Pr
     }
   };
 
-  const name = card?.product.name ?? (productId === null ? "Senza prodotto" : "…");
+  /** Il nome si corregge dove lo si legge: la scheda del prodotto. */
+  const rename = async () => {
+    if (card === null || card.product.id === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.renameProduct(card.product.id, nameDraft.trim());
+      setNotice(`Ora si chiama «${result.product.name}»`);
+      const refreshed = await api.receiptProduct(productId, months, 0);
+      setCard(refreshed);
+      setPurchases(refreshed.purchases);
+      setNameDraft(refreshed.product.name ?? "");
+      onChanged();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
 
+  const name = card?.product.name ?? (productId === null ? "Senza prodotto" : "…");
   return (
     <dialog
       ref={dialogRef}
@@ -288,6 +310,33 @@ export function ProductSheet({ open, productId, months, onClose, onChanged }: Pr
                 </ul>
               </>
             ) : null}
+
+            {card.product.id === null ? null : (
+              <details className="account-row__more">
+                <summary>Rinomina questo prodotto</summary>
+                <div className="field">
+                  <label htmlFor={`${titleId}-name`}>Nome del prodotto</label>
+                  <input
+                    id={`${titleId}-name`}
+                    className="input"
+                    value={nameDraft}
+                    onChange={(event) => setNameDraft(event.target.value)}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy || nameDraft.trim() === "" || nameDraft.trim() === card.product.name}
+                  onClick={() => void rename()}
+                >
+                  Salva il nome
+                </button>
+                <p className="hint">
+                  Cambia il nome, non la sigla stampata sullo scontrino: righe e alias restano dove
+                  sono, e il nome nuovo vale anche per gli acquisti già importati.
+                </p>
+              </details>
+            )}
           </>
         ) : null}
       </div>

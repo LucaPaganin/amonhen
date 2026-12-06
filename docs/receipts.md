@@ -21,6 +21,14 @@ Part of what `CLAUDE.md` says before changing code. A rule that changes changes 
   «è il carrello») sta in un `<details>` *Come leggo questi numeri*. La parola «alias» non compare
   nella lista: la riga dice *Senza prodotto* e il perché («la sigla stampata non ha ancora un alias»),
   perché chi legge uno scontrino non sa cosa sia un alias.
+- **Un nome si corregge con `PATCH /api/receipt-products/{id}`, non con un'unione (5.20).**
+  `ledger.receipts.rename_product` tocca solo `product.name`: la sigla stampata resta la prova di
+  cosa ha letto l'OCR, e le righe già importate portano `product_id`, quindi non si muovono e il
+  nome nuovo le raggiunge da solo — è il contrario di `merge_products`, che sposta righe e alias e
+  cancella un prodotto (irreversibile). Il nome è unico senza badare alle maiuscole: rinominare su
+  un nome che esiste è un 422 con la frase che dice cosa fare («due nomi uguali sono un'unione»),
+  non una fusione silenziosa. La scheda scrive il nome nella stessa `details` che chiude la lista,
+  quindi rinominare non aggiunge un altro comando alla schermata.
 - **La scheda di un prodotto legge la stessa finestra e la stessa aritmetica della riga (5.20).**
   `services/receipt_items.product_card` chiama `_readings` e `_payload` come la lista, quindi non può
   dire un numero diverso da quello da cui si è aperta; in più restituisce `purchases` (data, negozio,
