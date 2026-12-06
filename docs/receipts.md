@@ -34,8 +34,9 @@ Part of what `CLAUDE.md` says before changing code. A rule that changes changes 
   `receipt_discount` hanno `ON DELETE CASCADE`, e `connect` accende `PRAGMA foreign_keys`): non
   serve cancellare a mano, e un delete fatto a mano lascerebbe righe orfane. Il movimento pagato
   resta nel ledger — cancellare la carta non cancella la spesa — e la foto resta in Paperless; la
-  riga del documento ricompare in *Documenti* senza collegamento, ed è la cosa da dire all'utente
-  prima che la scopra. La chiave del doppione (negozio, momento, subtotale) è calcolata dalle righe,
+  riga però esce anche da *Documenti*, perché quella lista prende gli scontrini dal ledger e non da
+  Paperless (`INVOICE_TYPES` non comprende `Scontrino`): il documento si ritrova solo cercandolo in
+  Paperless, e il movimento resta senza collegamento. È la cosa da dire all'utente prima che la scopra. La chiave del doppione (negozio, momento, subtotale) è calcolata dalle righe,
   quindi dopo la cancellazione lo stesso scontrino si può reimportare: è la via per rifare un import
   letto male.
 - **La scheda di un prodotto legge la stessa finestra e la stessa aritmetica della riga (5.20).**

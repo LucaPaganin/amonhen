@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.68 — dicembre 2026
+Versione 1.69 — dicembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -163,6 +163,9 @@ già si rifiuta (422) invece di fondere due prodotti.
 dal ledger le righe e gli sconti, quindi lo scontrino smette di contare in *Spesa per prodotto*; restano la
 foto in Paperless e il movimento. La chiave del doppione si libera, così un import letto male si rifà
 (`DELETE /api/receipts/{id}`).
+1.69 · cancellare uno scontrino toglie anche la sua riga da *Documenti* (sezione 5.19): quella lista prende
+gli scontrini dal ledger, non da Paperless, quindi il documento si ritrova solo cercandolo in Paperless. Il
+testo di 1.68 diceva il contrario — corretto prima che lo scoprisse chi lo usa.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -571,7 +574,7 @@ La spesa di tutti i giorni arriva dal supermercato come scontrino, e lo scontrin
 
 **La foto sta in Paperless**, con titolo «Scontrino <negozio> <data>», tipo documento `Scontrino` e `created` alla data dello scontrino; l'id del documento resta sullo scontrino, così le due parti si ritrovano.
 
-**Uno scontrino si può togliere, e toglie solo le righe.** Non tutti gli scontrini sono spesa da inseguire: quello di un mobile o di un trapano ha cinquanta righe che nessun alias mapperà mai, e nella spesa per prodotto (sezione 5.20) restano sotto «Senza prodotto» a far sembrare lavoro di alias quello che è solo un negozio che non c'entra (visto il 06/12/2026 con IKEA, 27 righe, e Brico Center, 22). Da *Documenti*, aprendo le righe di uno scontrino, *Elimina questo scontrino* lo toglie dal ledger con le sue righe e gli sconti stampati sotto. Restano dove sono la foto in Paperless e il movimento nel ledger: il denaro è uscito lo stesso, e cancellare la carta non cancella la spesa — quindi la riga del documento ricompare in *Documenti* senza collegamento. Senza la riga, la chiave del doppione è libera: lo stesso scontrino si può reimportare se la lettura era sbagliata, che è il caso opposto e ha lo stesso comando.
+**Uno scontrino si può togliere, e toglie solo le righe.** Non tutti gli scontrini sono spesa da inseguire: quello di un mobile o di un trapano ha cinquanta righe che nessun alias mapperà mai, e nella spesa per prodotto (sezione 5.20) restano sotto «Senza prodotto» a far sembrare lavoro di alias quello che è solo un negozio che non c'entra (visto il 06/12/2026 con IKEA, 27 righe, e Brico Center, 22). Da *Documenti*, aprendo le righe di uno scontrino, *Elimina questo scontrino* lo toglie dal ledger con le sue righe e gli sconti stampati sotto. Restano dove sono la foto in Paperless e il movimento nel ledger: il denaro è uscito lo stesso, e cancellare la carta non cancella la spesa. La riga però esce anche da *Documenti*, perché quella lista prende gli scontrini dal ledger e non da Paperless: il documento si ritrova cercandolo in Paperless, e il movimento resta nel ledger senza collegamento. Senza la riga, la chiave del doppione è libera: lo stesso scontrino si può reimportare se la lettura era sbagliata, che è il caso opposto e ha lo stesso comando.
 
 *Fatto quando*: la foto di uno scontrino Coop diventa un documento in Paperless e uno scontrino in AmonHen con tutte le righe; uno scontrino con una riga letta male è rifiutato con la differenza in euro e non lascia niente scritto; lo stesso scontrino importato due volte risponde con il conflitto e non raddoppia niente; e il movimento della carta risulta collegato quando è uno solo, con i candidati riportati quando sono due.
 

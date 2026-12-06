@@ -458,9 +458,9 @@ function ReceiptLines({
         <summary>Elimina questo scontrino</summary>
         <p className="hint">
           Escono dal ledger le {receipt.items.length} righe e gli sconti stampati sotto: lo scontrino
-          non conterà più in <em>Spesa per prodotto</em>. La foto resta in Paperless e il movimento
-          resta nel ledger — il denaro è uscito lo stesso — quindi in questa lista il documento
-          comparirà senza collegamento. Non si torna indietro.
+          non conterà più in <em>Spesa per prodotto</em> e questa riga esce dalla lista — la foto
+          resta in Paperless, dove si ritrova cercandola. Il movimento resta nel ledger, senza
+          collegamento: il denaro è uscito lo stesso. Non si torna indietro.
         </p>
         <button type="button" className="button" disabled={busy} onClick={() => void remove()}>
           {busy ? "Elimino…" : "Elimina lo scontrino"}
