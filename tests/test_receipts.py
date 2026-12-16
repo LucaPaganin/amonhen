@@ -14,6 +14,7 @@ from amonhen.api import create_app
 from amonhen.db import connect
 from amonhen.ledger import Ledger
 from amonhen.models import Account, IncomingTransaction
+from amonhen.services.ingest import settle_after_ingest
 
 MINIMAL_CONFIG = Path(__file__).resolve().parent / "fixtures" / "config" / "minimal.json"
 
@@ -190,6 +191,63 @@ def test_a_movement_already_linked_to_a_receipt_is_not_a_candidate_again(api):
     second = body(datetime="2026-11-29T20:00")
     payload = api.post("/api/receipts", json=second).json()
     assert payload["match"]["status"] == "none"
+
+
+def small_body(**over) -> dict:
+    """A receipt of 23,00 with one line: an amount the fixture's movement does not pay."""
+    receipt = {
+        "store": {"name": "LIDL", "address": "Via Nizza 4, Savona", "vat_number": "02275930233"},
+        "datetime": "2026-11-20T18:45",
+        "subtotal": 23.00,
+        "total": 23.00,
+        "items": [
+            {
+                "raw_description": "OLIVE KALAMON",
+                "quantity": 1,
+                "unit_price": 23.00,
+                "line_total": 23.00,
+                "vat_code": "10",
+            }
+        ],
+    }
+    receipt.update(over)
+    return receipt
+
+
+def settle(api):
+    """The pass the sync runs after writing movements."""
+    conn = connect(api.db_path)
+    try:
+        return settle_after_ingest(Ledger(conn), ())
+    finally:
+        conn.close()
+
+
+def test_the_sync_links_a_receipt_whose_movement_arrived_later(api):
+    """Il caso visto il 16/12/2026: lo scontrino c'è, la carta arriva al sync dopo."""
+    recorded = api.post("/api/receipts", json=small_body()).json()
+    assert recorded["match"]["status"] == "none"
+
+    spend(api.db_path, day="2026-11-21", amount="-23.00", description="LIDL")
+    settled = settle(api)
+
+    assert settled.receipts == 1
+    read = api.get(f"/api/receipts/{recorded['id']}").json()
+    assert read["match"]["status"] == "linked"
+    assert read["movement"]["amount"] == "-23.00"
+
+
+def test_a_movement_that_fits_two_receipts_links_neither(api):
+    """Un solo movimento per due scontrini dello stesso importo: la scelta è di una persona."""
+    first = api.post("/api/receipts", json=small_body()).json()
+    second = api.post("/api/receipts", json=small_body(datetime="2026-11-21T09:10")).json()
+
+    spend(api.db_path, day="2026-11-21", amount="-23.00", description="LIDL")
+    settled = settle(api)
+
+    assert settled.receipts == 0
+    for receipt_id in (first["id"], second["id"]):
+        assert api.get(f"/api/receipts/{receipt_id}").json()["movement"] is None
 
 
 # -- the sigle ---------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.71 — dicembre 2026
+Versione 1.72 — dicembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -174,6 +174,11 @@ quei prodotti in comune, e porta con sé su quanti è stato calcolato.
 negozio, fornitore, persona, ente, altro — e il negozio è il caso che nasce da solo dall'insegna stampata.
 Si rinomina e si unisce senza toccare il testo stampato; *Negozi*, *Documenti* e la scheda di un prodotto
 leggono il nome dell'esercente. Una regola futura può agganciarsi al suo id.
+1.72 · il movimento che paga uno scontrino si collega anche quando arriva dopo (sezione 5.19): la passata
+che segue ogni scrittura di movimenti riprova il collegamento degli scontrini rimasti senza pagamento, con
+la stessa regola del candidato unico. Non serve più reimportare lo scontrino quando la carta si
+sincronizza il giorno dopo; un movimento che è l'unico candidato di due scontrini non si collega a nessuno
+dei due, perché quale ha pagato lo dice una persona.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -577,6 +582,8 @@ La spesa di tutti i giorni arriva dal supermercato come scontrino, e lo scontrin
 **Una sigla diventa un prodotto una volta sola.** `product_alias` lega il testo stampato a un `product`, che ha la sua categoria di spesa; il confronto ignora maiuscole e spazi ai bordi, perché lo stesso foglio stampa `IPERCOOP` e `Ipercoop` e sono la stessa cosa. L'import legge gli alias che ci sono e per quelli che mancano propone in un solo messaggio «sigla → prodotto / categoria», aspettando una conferma: un alias si scrive solo dopo che una persona ha detto cosa vuol dire. Una categoria che non esiste è rifiutata invece di essere creata, perché un errore di battitura creerebbe una categoria che nessuno ha chiesto.
 
 **Il movimento che l'ha pagata si collega solo quando è uno solo.** Il confronto è l'importo al centesimo e la data dello scontrino, da due giorni prima a due giorni dopo; contano solo i soldi usciti, una gamba di un giroconto non è una spesa, e un movimento che uno scontrino ha già preso non è candidato una seconda volta. Con due candidati non si sceglie: lo scontrino si scrive senza movimento e la risposta porta i candidati a una persona. Nessun candidato non è un errore — un conto non sincronizzato non ha il movimento — e la risposta lo dice con la finestra in chiaro.
+
+**Il collegamento si riprova a ogni sincronizzazione.** Lo scontrino della spesa si importa la sera stessa, il movimento della carta arriva in banca il giorno dopo: uno scontrino scritto senza pagamento non resta così per sempre e non si reimporta. La passata che segue ogni scrittura di movimenti riprova il collegamento di tutti gli scontrini rimasti senza, con la stessa regola — un solo candidato nella finestra, niente giri conti, niente movimenti già presi — e il movimento che il sync porta a casa si collega da sé. Un movimento che è l'unico candidato di due scontrini non si collega a nessuno dei due: quale dei due ha pagato, la finestra non lo dice, e la scelta resta di una persona.
 
 **Nessun doppione.** Lo stesso negozio, lo stesso momento (ora compresa) e lo stesso subtotale sono lo scontrino già importato: la risposta è un conflitto con l'id che c'è già e non si scrive niente. Lo stesso negozio con un altro momento è un altro scontrino, perché un supermercato ne emette due nello stesso giorno.
 

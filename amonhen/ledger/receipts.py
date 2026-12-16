@@ -328,6 +328,48 @@ class ReceiptsMixin:
                 )
             return RecordedReceipt(id=receipt_id, match="linked", transaction=movement)
 
+    def link_receipts(self) -> int:
+        """Look again for the movement of every receipt that still has none.
+
+        A receipt is often written before the card movement reaches the ledger:
+        the import looked once, and the sync brings the movement a day or two
+        later. This pass runs after every write of movements and links only what
+        is still one candidate. A movement that is the single candidate of two
+        receipts links neither: which of the two it paid is a person's call, and
+        the window alone cannot tell.
+        """
+        open_rows = self.conn.execute(
+            """SELECT id, purchased_at, subtotal, total FROM receipt
+               WHERE transaction_id IS NULL AND purchased_at IS NOT NULL
+               ORDER BY id"""
+        ).fetchall()
+        chosen: dict[int, sqlite3.Row] = {}
+        claims: dict[int, list[int]] = {}
+        for row in open_rows:
+            day = receipt_day(row["purchased_at"])
+            if day is None:
+                continue
+            paid = row["total"] if row["total"] is not None else row["subtotal"]
+            candidates = self.receipt_payment_candidates(day=day, total=paid)
+            if len(candidates) != 1:
+                continue
+            chosen[int(row["id"])] = candidates[0]
+            claims.setdefault(int(candidates[0]["id"]), []).append(int(row["id"]))
+        if not chosen:
+            return 0
+        linked = 0
+        with self.conn:
+            for receipt_id, movement in chosen.items():
+                if len(claims[int(movement["id"])]) != 1:
+                    continue
+                self.conn.execute(
+                    "UPDATE receipt SET transaction_id = ?"
+                    " WHERE id = ? AND transaction_id IS NULL",
+                    (movement["id"], receipt_id),
+                )
+                linked += 1
+        return linked
+
     def receipts_page(
         self, *, query: str = "", offset: int = 0, limit: int = 20,
     ) -> tuple[list[sqlite3.Row], int]:

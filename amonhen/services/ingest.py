@@ -27,6 +27,7 @@ class Settled:
     passthrough: int
     categorized: int
     service_payments: int = 0
+    receipts: int = 0
 
 
 def settle_after_ingest(
@@ -48,7 +49,10 @@ def settle_after_ingest(
     4. the double-entry check, before anything is categorized on a broken ledger;
     5. the rules, last: on a leg the matcher paired, the pair wins;
     6. the payments of the tracked services, linked by IBAN (desiderata 5.17):
-       a link writes nothing on the movement, so its place in the order is free.
+       a link writes nothing on the movement, so its place in the order is free;
+    7. the receipts still without their movement (desiderata 5.19): a receipt
+       imported before the card movement arrived is linked here, on the sync
+       that brings it, instead of waiting for the receipt to be imported again.
     """
     transfer_rules = apply_transfer_rules(ledger, RuleBook(ledger.conn))
     linked = link_transfers(ledger, since=since)
@@ -56,4 +60,7 @@ def settle_after_ingest(
     ledger.validate()
     categorized = categorize(ledger, RuleBook(ledger.conn))
     service_payments = ledger.link_payments_by_text()
-    return Settled(transfer_rules, linked, legs, categorized, service_payments)
+    receipts = ledger.link_receipts()
+    return Settled(
+        transfer_rules, linked, legs, categorized, service_payments, receipts
+    )
