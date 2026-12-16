@@ -90,7 +90,7 @@ def _order(row: dict) -> tuple:
 def _receipt_row(row) -> dict:
     """A receipt as the unified list shows it: the same shape as a Paperless document."""
     day = (row["purchased_at"] or "")[:10]
-    store = row["store_name"]
+    store = row["issuer_name"]
     return {
         "kind": RECEIPT_KIND,
         "title": f"Scontrino {store}" + (f" {_italian_day(day)}" if day else ""),

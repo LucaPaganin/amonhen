@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.70 — dicembre 2026
+Versione 1.71 — dicembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -170,6 +170,10 @@ testo di 1.68 diceva il contrario — corretto prima che lo scoprisse chi lo usa
 su quali prodotti conviene l'uno o l'altro. Il confronto esiste solo per un prodotto comprato in almeno due
 negozi, al prezzo al pezzo; l'indice di un negozio dice quanto costa in più rispetto al più economico su
 quei prodotti in comune, e porta con sé su quanti è stato calcolato.
+1.71 · gli esercenti (sezione 5.23): chi riceve i soldi degli scontrini è un'entità con una tipologia —
+negozio, fornitore, persona, ente, altro — e il negozio è il caso che nasce da solo dall'insegna stampata.
+Si rinomina e si unisce senza toccare il testo stampato; *Negozi*, *Documenti* e la scheda di un prodotto
+leggono il nome dell'esercente. Una regola futura può agganciarsi al suo id.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -633,6 +637,20 @@ Il cruscotto disegna i grafici di una domanda sola, e **Statistiche** legge una 
 **La finestra, la ricerca e la categoria sono le stesse, e stanno dietro un comando.** *Negozi* ha gli stessi filtri di *Spesa per prodotto* (6, 12, 24 mesi o tutto, ricerca su nome e sigla stampata, categoria), dietro il pulsante *Filtri* che dichiara quante scelte sono attive, con la finestra letta sempre a schermo e le spiegazioni in *Come leggo questi numeri*. I filtri restringono sia i totali dei negozi sia i prodotti confrontati.
 
 *Fatto quando*: con lo stesso prodotto comprato in due negozi, *Negozi* mostra per ciascuno quanto si è speso, il prodotto compare fra quelli in comune con il divario al pezzo, e l'indice di ogni negozio dice quanto costa in più rispetto al più economico e su quanti prodotti è stato calcolato; un prodotto comprato in un negozio solo non entra nel confronto, e un negozio senza prodotti in comune non ha indice.
+
+### 5.23 Gli esercenti *(costruita)*
+
+Chi riceve i soldi di uno scontrino non è il testo stampato in cima al foglio: è un'entità che ha un nome e una **tipologia** — negozio, fornitore, persona, ente, altro. La sezione **Esercenti**, sotto *Gestione*, tiene l'elenco: il negozio è il caso che nasce da solo dall'insegna stampata, le altre tipologie si scelgono a mano, e una regola futura può agganciarsi all'id invece che alla stringa.
+
+**Il negozio nasce dall'insegna, e l'insegna resta dov'è.** All'import di uno scontrino l'insegna stampata diventa un esercente di tipo negozio la prima volta, e lo ritrova le volte dopo: due grafie della stessa insegna (maiuscole, spazi ai bordi) puntano allo stesso esercente, non a due. La stringa stampata resta sullo scontrino come la scrive il foglio — è la prova di cosa diceva il documento — e la tabella degli alias dice quale esercente quella stringa indica. Gli scontrini già importati prima di questa sezione ricevono il loro esercente da un giro una tantum: il negozio si crea dal testo che c'è.
+
+**Rinominare è un'etichetta, non una riscrittura.** Un esercente si rinomina: cambia il nome che si legge in *Esercenti*, *Negozi*, *Documenti* e nella scheda di un prodotto, e non tocca l'insegna stampata sugli scontrini. Il nome è unico senza badare alle maiuscole: rinominare su un nome che esiste già si rifiuta (422) invece di fondere due esercenti. La tipologia è un elenco chiuso — negozio, fornitore, persona, ente, altro — e un tipo inventato si rifiuta.
+
+**Due esercenti uguali si uniscono a mano.** Quando la stessa insegna è entrata con due nomi, o un esercente è in realtà un fornitore, *Unisci qui* sposta scontrini e insegne stampate nell'esercente che resta — nome e tipologia del bersaglio restano — e l'altro sparisce. L'unione è irreversibile e non si fa da sola: la decide una persona. Una tipologia diversa da negozio non toglie l'esercente da *Negozi*: quella pagina legge gli scontrini per esercente, e un fornitore che ha emesso uno scontrino è comunque chi ha ricevuto quei soldi.
+
+**L'elenco si cerca e si filtra come gli altri.** *Esercenti* ha il pulsante *Filtri* con la tipologia e la ricerca (che guarda il nome e anche le insegne stampate), la riga dice tipologia, scontrini, insegne e ultima volta, e la spesa è la somma dei subtotali degli scontrini in `Decimal`. *Gestisci* apre la scheda di un esercente: nome modificabile, tipologia a chips, le insegne stampate, gli scontrini con l'insegna come la stampa il foglio e l'unione. Le righe si paginano.
+
+*Fatto quando*: importando due scontrini con la stessa insegna scritta in due modi nasce un esercente solo; rinominarlo cambia il nome in *Negozi* e in *Documenti* lasciando intatta l'insegna stampata sullo scontrino; unirlo a un altro porta scontrini e insegne nell'esercente che resta e fa sparire l'altro; e il tipo si sceglie fra i cinque, con un tipo sconosciuto rifiutato.
 
 ## 6. Modello dati minimo
 

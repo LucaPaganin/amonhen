@@ -18,6 +18,7 @@ from amonhen.ledger.balances import BalancesMixin
 from amonhen.ledger.categorization import CategorizationMixin
 from amonhen.ledger.charts import ChartsMixin
 from amonhen.ledger.documents import DocumentsMixin
+from amonhen.ledger.payees import PayeesMixin
 from amonhen.ledger.definitions import (  # noqa: F401 — re-exported
     BALANCE_KINDS,
     BALANCE_TYPES,
@@ -80,6 +81,7 @@ class Ledger(
     TrackingMixin,
     DocumentsMixin,
     ReceiptsMixin,
+    PayeesMixin,
     ChartsMixin,
 ):
     """The one object every caller holds: each part keeps its sub-domain, and they

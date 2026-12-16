@@ -284,6 +284,13 @@ def _payload(ledger: Ledger, receipt_id: int) -> dict:
             "address": row["store_address"],
             "vat_number": row["store_vat"],
         },
+        # L'esercente dietro l'insegna: il nome che si legge in *Documenti* e *Negozi*
+        # è questo, e rinominarlo non riscrive il testo stampato qui sopra.
+        "payee": {
+            "id": row["payee_id"],
+            "name": row["payee_name"],
+            "kind": row["payee_kind"],
+        },
         "datetime": row["purchased_at"],
         "subtotal": row["subtotal"],
         "total": row["total"],

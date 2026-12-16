@@ -19,6 +19,7 @@ export type TabId =
   | "documents"
   | "receipt-items"
   | "stores"
+  | "payees"
   | "offline"
   | "setup"
   | "guide";
@@ -156,6 +157,14 @@ const SECTIONS: Section[] = [
     hint: "Dove conviene comprare: i negozi e i prodotti comprati in più di uno",
     inBar: false,
     Icon: StoresIcon,
+  },
+  {
+    id: "payees",
+    label: "Esercenti",
+    short: "Esercenti",
+    hint: "Chi ha ricevuto i soldi degli scontrini: negozi, fornitori, persone",
+    inBar: false,
+    Icon: PayeesIcon,
   },
   {
     id: "offline",
@@ -307,6 +316,25 @@ function PlanIcon() {
     >
       <path d="M5 21V4" />
       <path d="M5 4h12l-2.5 4L17 12H5" />
+    </svg>
+  );
+}
+
+/** Un cartellino con il buco: il nome di chi ha ricevuto i soldi. */
+function PayeesIcon() {
+  return (
+    <svg
+      className="navicon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20.6 13.4L12.4 21.6a2 2 0 0 1-2.8 0l-7.2-7.2V4h10.4l7.8 7.6a1.3 1.3 0 0 1 0 1.8z" />
+      <circle cx="8.2" cy="8.2" r="1.4" />
     </svg>
   );
 }

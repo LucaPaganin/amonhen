@@ -627,6 +627,55 @@ export interface ReceiptStoresPage {
   items: ProductComparison[];
 }
 
+/** Who the money went to: a shop, a supplier, a person, an institution. */
+export interface PayeeRow {
+  id: number;
+  name: string;
+  kind: string;
+  kind_label: string;
+  receipts: number;
+  spent: string;
+  first_seen: string | null;
+  last_seen: string | null;
+  aliases: number;
+}
+
+/** One printed sign that points at a payee (the receipt's store name). */
+export interface PayeeAlias {
+  raw_name: string;
+  created_at: string;
+}
+
+/** One receipt of a payee, with the sign as the paper printed it. */
+export interface PayeeReceipt {
+  id: number;
+  date: string;
+  printed_name: string;
+  amount: string;
+}
+
+export interface PayeeCard {
+  id: number;
+  name: string;
+  kind: string;
+  kind_label: string;
+  spent: string;
+  first_seen: string | null;
+  last_seen: string | null;
+  aliases: PayeeAlias[];
+  total: number;
+  limit: number;
+  offset: number;
+  receipts: PayeeReceipt[];
+}
+
+export interface PayeePage {
+  total: number;
+  limit: number;
+  offset: number;
+  items: PayeeRow[];
+}
+
 /** One line of a receipt, as the paper printed it (desiderata 5.19). */
 export interface ReceiptLine {
   line: number;

@@ -406,6 +406,27 @@ CREATE TABLE IF NOT EXISTS product_alias (
     created_at TEXT NOT NULL
 );
 
+-- Chi riceve i soldi: un negozio, un fornitore, una persona, un ente. Il negozio
+-- è un caso fra gli altri: la tipologia lo dice, e una regola futura può
+-- agganciarsi all'id invece che al testo stampato sullo scontrino.
+CREATE TABLE IF NOT EXISTS payee (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL DEFAULT 'negozio'
+        CHECK (kind IN ('negozio', 'fornitore', 'persona', 'ente', 'altro')),
+    created_at TEXT NOT NULL
+);
+
+-- Come per i prodotti: il testo che arriva (l'insegna stampata in cima allo
+-- scontrino) diventa un esercente una volta, e la tabella degli alias ricorda
+-- quale. Due grafie della stessa insegna non dividono più i totali in due.
+CREATE TABLE IF NOT EXISTS payee_alias (
+    key TEXT PRIMARY KEY,
+    raw_name TEXT NOT NULL,
+    payee_id INTEGER NOT NULL REFERENCES payee(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+);
+
 -- A receipt read from a photo of the paper. The lines keep what the paper said,
 -- verbatim, because reading it again is the point of keeping it: `subtotal` is
 -- net of the discounts printed under the lines, `total` is the money paid when
@@ -579,6 +600,10 @@ _ADDED_COLUMNS = (
     ("service_sessions", "end", "TEXT"),
     ("service_sessions", "hours", "TEXT"),
     ("service_sessions", "amount_by_hand", "INTEGER NOT NULL DEFAULT 0"),
+    # Chi ha ricevuto i soldi dello scontrino: un esercente, non il testo stampato
+    # sull'insegna. La stringa resta dov'è — è quello che il foglio diceva — e
+    # rinominare l'esercente non la riscrive.
+    ("receipt", "payee_id", "INTEGER REFERENCES payee(id) ON DELETE SET NULL"),
 )
 
 
@@ -987,6 +1012,51 @@ def _rename_payment_flag(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE service_payments RENAME COLUMN by_iban TO by_rule")
 
 
+def _backfill_payees(conn: sqlite3.Connection) -> None:
+    """Ogni insegna già importata diventa un esercente di tipo negozio.
+
+    Gli scontrini esistono da prima della tabella: senza questo giro resterebbero
+    senza esercente, e *Negozi* li raggrupperebbe ancora per il testo stampato.
+    La migrazione è idempotente: salta le righe che un esercente ce l'hanno già,
+    e un alias già scritto vince sul nome.
+    """
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    rows = conn.execute(
+        """SELECT DISTINCT lower(trim(store_name)) AS key, trim(store_name) AS store
+           FROM receipt WHERE payee_id IS NULL"""
+    ).fetchall()
+    for row in rows:
+        found = conn.execute(
+            """SELECT p.id FROM payee_alias a JOIN payee p ON p.id = a.payee_id
+               WHERE a.key = ?""",
+            (row["key"],),
+        ).fetchone()
+        if found is not None:
+            payee_id = int(found["id"])
+        else:
+            named = conn.execute(
+                "SELECT id FROM payee WHERE lower(name) = lower(?)", (row["store"],)
+            ).fetchone()
+            if named is None:
+                created = conn.execute(
+                    "INSERT INTO payee (name, kind, created_at) VALUES (?, 'negozio', ?)",
+                    (row["store"], now),
+                )
+                payee_id = int(created.lastrowid or 0)
+            else:
+                payee_id = int(named["id"])
+        conn.execute(
+            """INSERT OR IGNORE INTO payee_alias (key, raw_name, payee_id, created_at)
+               VALUES (?, ?, ?, ?)""",
+            (row["key"], row["store"], payee_id, now),
+        )
+        conn.execute(
+            """UPDATE receipt SET payee_id = ?
+               WHERE payee_id IS NULL AND lower(trim(store_name)) = ?""",
+            (payee_id, row["key"]),
+        )
+
+
 # The migrations, in the order they were written; a new one goes at the end, and
 # none is ever removed or moved, because its position is the version it brings a
 # ledger to.
@@ -1001,6 +1071,7 @@ MIGRATIONS = (
     _drop_obsolete,
     _describe_bare_codes,
     _rename_payment_flag,
+    _backfill_payees,
 )
 
 

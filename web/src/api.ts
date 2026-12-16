@@ -47,6 +47,8 @@ import type {
   ReceiptDetail,
   ReceiptItemsPage,
   ReceiptStoresPage,
+  PayeeCard,
+  PayeePage,
   ReceiptProductCard,
   PaperlessHit,
   PaymentCandidatePage,
@@ -289,6 +291,23 @@ export const onlineApi = {
     get<ReceiptStoresPage>(
       `/receipt-stores?months=${months}&q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}&offset=${offset}`,
     ),
+  /** Gli esercenti: chi ha ricevuto i soldi degli scontrini. */
+  payees: (kind: string, query: string, offset: number) =>
+    get<PayeePage>(
+      `/payees?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(query)}&offset=${offset}`,
+    ),
+  payee: (id: number, offset: number) => get<PayeeCard>(`/payees/${id}?offset=${offset}`),
+  updatePayee: (id: number, body: { name?: string; kind?: string }) =>
+    send<{ ok: boolean; payee: { id: number; name: string; kind: string; kind_label: string } }>(
+      "PATCH",
+      `/payees/${id}`,
+      body,
+    ),
+  mergePayees: (source: number, target: number) =>
+    send<{ ok: boolean; aliases: number; receipts: number }>("POST", "/payees/merge", {
+      source,
+      target,
+    }),
   /** Una scheda prodotto: `productId` null è «Senza prodotto». */
   receiptProduct: (productId: number | null, months: number, offset: number) =>
     get<ReceiptProductCard>(

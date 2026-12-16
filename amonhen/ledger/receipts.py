@@ -83,9 +83,11 @@ class ReceiptsMixin:
             f"""SELECT i.id, i.raw_description, i.quantity, i.unit_price, i.line_total,
                       COALESCE((SELECT SUM(d.amount) FROM receipt_discount d
                                 WHERE d.item_id = i.id), '0.00') AS discount,
-                      r.id AS receipt_id, r.store_name, r.purchased_at
+                      r.id AS receipt_id, r.store_name, r.purchased_at,
+                      COALESCE(py.name, r.store_name) AS payee_name
                FROM receipt_item i
                JOIN receipt r ON r.id = i.receipt_id
+               LEFT JOIN payee py ON py.id = r.payee_id
                WHERE i.product_id IS ?
                  AND {RECEIPT_DAY_SQL} >= ? AND {RECEIPT_DAY_SQL} <= ?
                ORDER BY r.purchased_at DESC, r.id DESC, i.line_no""",
@@ -335,15 +337,24 @@ class ReceiptsMixin:
         the shop is what a person types when they look for one.
         """
         text = query.strip()
-        where = "WHERE lower(r.store_name) LIKE lower(?)" if text else ""
-        params: tuple = (f"%{text}%",) if text else ()
-        total = self.conn.execute(f"SELECT count(*) FROM receipt r {where}", params).fetchone()[0]
+        where = (
+            "WHERE lower(r.store_name) LIKE lower(?)"
+            " OR lower(COALESCE(py.name, r.store_name)) LIKE lower(?)"
+            if text else ""
+        )
+        params: tuple = (f"%{text}%", f"%{text}%") if text else ()
+        total = self.conn.execute(
+            f"""SELECT count(*) FROM receipt r LEFT JOIN payee py ON py.id = r.payee_id {where}""",
+            params,
+        ).fetchone()[0]
         rows = self.conn.execute(
             f"""SELECT r.id, r.store_name, r.purchased_at, r.subtotal, r.total,
                        r.paperless_document_id, r.transaction_id,
+                       COALESCE(py.name, r.store_name) AS issuer_name,
                        t.date AS movement_date, t.amount AS movement_amount,
                        t.description AS movement_description
                 FROM receipt r LEFT JOIN transactions t ON t.id = r.transaction_id
+                LEFT JOIN payee py ON py.id = r.payee_id
                 {where}
                 ORDER BY r.purchased_at DESC, r.id DESC
                 LIMIT ? OFFSET ?""",
@@ -361,9 +372,11 @@ class ReceiptsMixin:
         lines = self.conn.execute(
             f"""SELECT i.id, i.receipt_id, i.quantity, i.line_total, i.not_for_sale,
                       p.id AS product_id, p.name AS product, c.name AS category,
-                      r.purchased_at, r.store_name
+                      r.purchased_at, r.store_name,
+                      r.payee_id, py.name AS payee, py.kind AS payee_kind
                FROM receipt_item i
                JOIN receipt r ON r.id = i.receipt_id
+               LEFT JOIN payee py ON py.id = r.payee_id
                LEFT JOIN product p ON p.id = i.product_id
                LEFT JOIN accounts c ON c.id = p.category_id
                WHERE {RECEIPT_DAY_SQL} >= ? AND {RECEIPT_DAY_SQL} <= ?
@@ -388,9 +401,11 @@ class ReceiptsMixin:
         return self.conn.execute(
             """SELECT r.id, r.store_name, r.store_address, r.store_vat, r.purchased_at,
                       r.subtotal, r.total, r.transaction_id, r.paperless_document_id,
-                      r.created_at, t.date AS movement_date, t.amount AS movement_amount,
+                      r.created_at, r.payee_id, py.name AS payee_name, py.kind AS payee_kind,
+                      t.date AS movement_date, t.amount AS movement_amount,
                       t.description AS movement_description, a.name AS movement_account
                FROM receipt r
+               LEFT JOIN payee py ON py.id = r.payee_id
                LEFT JOIN transactions t ON t.id = r.transaction_id
                LEFT JOIN accounts a ON a.id = t.account_id
                WHERE r.id = ?""",
@@ -464,8 +479,8 @@ class ReceiptsMixin:
         created = self.conn.execute(
             """INSERT INTO receipt
                    (store_name, store_address, store_vat, purchased_at, subtotal, total,
-                    paperless_document_id, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    paperless_document_id, payee_id, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 draft.store.name.strip(),
                 (draft.store.address or "").strip() or None,
@@ -474,6 +489,7 @@ class ReceiptsMixin:
                 format_decimal(draft.subtotal),
                 format_decimal(draft.total) if draft.total is not None else None,
                 paperless_document_id,
+                self.payee_for_store(draft.store.name, created_at=created_at),
                 created_at,
             ),
         )

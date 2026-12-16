@@ -58,6 +58,20 @@ class ProductRenameRequest(BaseModel):
     name: str
 
 
+class PayeeUpdateRequest(BaseModel):
+    """A payee's label or its kind: both optional, at least one is what a PATCH carries."""
+
+    name: str | None = None
+    kind: str | None = None
+
+
+class PayeeMergeRequest(BaseModel):
+    """Two payees that are the same one: `source` disappears into `target`."""
+
+    source: int
+    target: int
+
+
 class ChartViewRequest(BaseModel):
     """A saved chart: a name and the lens that produced it."""
 

@@ -86,7 +86,10 @@ def _lines(lines, discounts, *, text: str, wanted: str, by_sigla: set) -> list[d
         saved = -sum((Decimal(discount["amount"]) for discount in under), Decimal("0.00"))
         kept.append({
             "receipt_id": row["receipt_id"],
-            "store": row["store_name"],
+            # La chiave è l'esercente (payee), non l'insegna stampata: due grafie
+            # dello stesso negozio sono un negozio solo, e rinominarlo lo rinomina qui.
+            "store_key": row["payee_id"] if row["payee_id"] is not None else row["store_name"],
+            "store": row["payee"] or row["store_name"],
             "product_id": row["product_id"],
             "product": product,
             "category": row["category"],
@@ -99,9 +102,9 @@ def _lines(lines, discounts, *, text: str, wanted: str, by_sigla: set) -> list[d
 
 def _stores(lines, discounts, *, text: str, wanted: str, by_sigla: set) -> dict[str, dict]:
     """I soldi spesi in ogni negozio: tutto quello che gli scontrini dicono del negozio."""
-    stores: dict[str, dict] = {}
+    stores: dict = {}
     for row in _lines(lines, discounts, text=text, wanted=wanted, by_sigla=by_sigla):
-        store = stores.setdefault(row["store"], {
+        store = stores.setdefault(row["store_key"], {
             "store": row["store"], "spent": Decimal("0.00"), "saved": Decimal("0.00"),
             "pieces": Decimal("0.00"), "receipts": set(), "lines": 0, "products": set(),
             "unmapped": Decimal("0.00"),
@@ -128,8 +131,9 @@ def _comparisons(lines, discounts, *, text: str, wanted: str, by_sigla: set) -> 
             "product_id": row["product_id"], "product": row["product"],
             "category": row["category"], "shops": {},
         })
-        shop = product["shops"].setdefault(row["store"], {
-            "store": row["store"], "spent": Decimal("0.00"), "pieces": Decimal("0.00"),
+        shop = product["shops"].setdefault(row["store_key"], {
+            "store_key": row["store_key"], "store": row["store"],
+            "spent": Decimal("0.00"), "pieces": Decimal("0.00"),
         })
         shop["spent"] += row["net"]
         shop["pieces"] += row["pieces"]
@@ -144,7 +148,8 @@ def _comparisons(lines, discounts, *, text: str, wanted: str, by_sigla: set) -> 
             if price is None:
                 continue
             shops.append({
-                "store": shop["store"], "unit_price": price,
+                "store_key": shop["store_key"], "store": shop["store"],
+                "unit_price": price,
                 "pieces": _money(shop["pieces"]), "spent": _money(shop["spent"]),
             })
         if len(shops) < 2:
@@ -172,13 +177,13 @@ def _add_index(stores: dict[str, dict], comparisons: list[dict]) -> None:
     Ogni prodotto conta una volta, che lo si compri una volta o dieci: è un indice di
     prezzo, non di spesa, e un prodotto comprato spesso non deve pesare di più.
     """
-    ratios: dict[str, list[Decimal]] = {}
+    ratios: dict = {}
     for row in comparisons:
         lowest = min(Decimal(shop["unit_price"]) for shop in row["shops"])
         if lowest <= 0:
             continue
         for shop in row["shops"]:
-            ratios.setdefault(shop["store"], []).append(Decimal(shop["unit_price"]) / lowest)
+            ratios.setdefault(shop["store_key"], []).append(Decimal(shop["unit_price"]) / lowest)
     for store, rows in stores.items():
         found = ratios.get(store, [])
         rows["index_products"] = len(found)
@@ -233,5 +238,12 @@ def _comparison_payload(row: dict) -> dict:
         "category": row["category"],
         "gap": row["gap"],
         "gap_percent": row["gap_percent"],
-        "shops": row["shops"],
+        "shops": [
+            {
+                "store": shop["store"], "unit_price": shop["unit_price"],
+                "pieces": shop["pieces"], "spent": shop["spent"],
+                "cheapest": shop["cheapest"],
+            }
+            for shop in row["shops"]
+        ],
     }

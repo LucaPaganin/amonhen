@@ -157,7 +157,7 @@ def product_card(
         "purchases": [
             {
                 "date": (row["purchased_at"] or "")[:10],
-                "store": row["store_name"],
+                "store": row["payee_name"] or row["store_name"],
                 "sigla": row["raw_description"],
                 "quantity": row["quantity"] or "0",
                 "unit_price": _unit_price(
@@ -340,7 +340,7 @@ def _readings(lines, discounts) -> dict[tuple, dict]:
         reading["saved"] += saved
         reading["pieces"] += quantity
         reading["receipts"].add(row["receipt_id"])
-        reading["shops"].add(row["store_name"])
+        reading["shops"].add(row["payee"] or row["store_name"])
         bucket = reading["months"].setdefault(month, {"spent": Decimal("0.00"), "pieces": Decimal("0.00")})
         bucket["spent"] += net
         bucket["pieces"] += quantity

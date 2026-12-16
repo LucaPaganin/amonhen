@@ -93,4 +93,7 @@ from __future__ import annotations
 # movement where they are. 57 is the shops side of the receipts (desiderata 5.22):
 # `GET /api/receipt-stores`, which splits the money by shop and compares a product's
 # unit price only across the shops that actually sold it, with the index of each shop.
-API_VERSION = 57
+# 58 is the payees (desiderata 5.23): `GET /api/payees` and its card, `PATCH` for the
+# label or the kind, `POST /api/payees/merge` for two signs that are one shop; a
+# receipt answers with its `payee`, and Negozi groups by that instead of the printed name.
+API_VERSION = 58
