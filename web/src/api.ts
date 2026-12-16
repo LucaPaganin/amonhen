@@ -46,6 +46,7 @@ import type {
   PaperworkPage,
   ReceiptDetail,
   ReceiptItemsPage,
+  ReceiptStoresPage,
   ReceiptProductCard,
   PaperlessHit,
   PaymentCandidatePage,
@@ -282,6 +283,11 @@ export const onlineApi = {
   receiptItems: (months: number, query: string, category: string, offset: number) =>
     get<ReceiptItemsPage>(
       `/receipt-items?months=${months}&q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}&offset=${offset}`,
+    ),
+  /** I negozi del periodo e i prodotti comprati in più di uno. */
+  receiptStores: (months: number, query: string, category: string, offset: number) =>
+    get<ReceiptStoresPage>(
+      `/receipt-stores?months=${months}&q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}&offset=${offset}`,
     ),
   /** Una scheda prodotto: `productId` null è «Senza prodotto». */
   receiptProduct: (productId: number | null, months: number, offset: number) =>

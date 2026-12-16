@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.69 — dicembre 2026
+Versione 1.70 — dicembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -166,6 +166,10 @@ foto in Paperless e il movimento. La chiave del doppione si libera, così un imp
 1.69 · cancellare uno scontrino toglie anche la sua riga da *Documenti* (sezione 5.19): quella lista prende
 gli scontrini dal ledger, non da Paperless, quindi il documento si ritrova solo cercandolo in Paperless. Il
 testo di 1.68 diceva il contrario — corretto prima che lo scoprisse chi lo usa.
+1.70 · i negozi (sezione 5.22): *Negozi* legge gli stessi scontrini per negozio — quanto si spende dove, e
+su quali prodotti conviene l'uno o l'altro. Il confronto esiste solo per un prodotto comprato in almeno due
+negozi, al prezzo al pezzo; l'indice di un negozio dice quanto costa in più rispetto al più economico su
+quei prodotti in comune, e porta con sé su quanti è stato calcolato.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -615,6 +619,20 @@ Il cruscotto disegna i grafici di una domanda sola, e **Statistiche** legge una 
 **Una vista è la lente, non le cifre.** Salvare una vista scrive il nome e i parametri; riaprirla ricalcola le serie sul ledger di oggi, così una vista vecchia non mostra numeri vecchi con l'aria di essere aggiornata. Salvare di nuovo lo stesso nome sostituisce la lente invece di aggiungerne una, e la risposta dice quale delle due cose è successa. Una vista illeggibile — una metrica che non esiste, una data che non si legge — si rifiuta al salvataggio: un nome che non si può riaprire è un nome che mente.
 
 *Fatto quando*: guardando solo un conto e due categorie si vede la loro serie mese per mese, il totale accanto combacia con quello che dicono i movimenti filtrati allo stesso modo, e la lente si riapre identica il giorno dopo con le cifre di allora.
+
+### 5.22 I negozi *(costruita)*
+
+*Spesa per prodotto* dice quanto costa una cosa; resta la domanda di chi fa la spesa: **dove conviene comprarla**. La sezione **Negozi**, sotto *Gestione*, legge gli stessi scontrini e li divide per negozio: quanto si spende in ciascuno, e su quali prodotti un negozio costa meno di un altro.
+
+**I soldi di un negozio sono quelli dei suoi scontrini.** La spesa di un negozio è la somma delle righe dei suoi scontrini al netto degli sconti stampati sotto, i pezzi sono la somma delle quantità, e accanto stanno scontrini, righe e prodotti. Come per *Spesa per prodotto* questa è la spesa del **carrello**: i negozi dove lo scontrino non si prende non ci sono, e la pagina lo dice. Le righe la cui sigla non ha ancora un prodotto restano nei totali del negozio e sono dichiarate a parte: senza prodotto non si sa cosa si starebbe confrontando.
+
+**Due negozi si confrontano solo su un prodotto comprato in entrambi.** Il confronto è il prezzo al pezzo — la spesa divisa per i pezzi, la stessa aritmetica della sezione 5.20 — e vive solo dove esistono due prezzi: un prodotto comprato in un negozio solo compare nei suoi totali ma non in un confronto. I formati diversi non si paragonano a scatola chiusa, e la pagina lo dice. Per ogni prodotto in comune la riga porta i negozi dal più conveniente, quanto costa il più caro in più al pezzo (e in percentuale), e i prezzi dietro il divario si aprono a comando, con il negozio più economico segnato. Le righe sono ordinate dal divario più grande.
+
+**L'indice dice quanto costa un negozio rispetto al più economico, e su quanti prodotti.** L'indice di un negozio è la media, sui prodotti in comune, di quanto quel negozio costa rispetto al più economico per quel prodotto: 100 vuol dire «il più economico su tutto», 112 «il 12% in più, in media». Ogni prodotto conta una volta, che lo si compri una volta o dieci — è un indice di prezzo, non di spesa — e accanto all'indice sta su quanti prodotti è stato calcolato: un negozio senza prodotti in comune non ha indice e non viene ordinato fra gli altri. I negozi con un indice vengono prima, dal più conveniente; gli altri seguono per spesa.
+
+**La finestra, la ricerca e la categoria sono le stesse, e stanno dietro un comando.** *Negozi* ha gli stessi filtri di *Spesa per prodotto* (6, 12, 24 mesi o tutto, ricerca su nome e sigla stampata, categoria), dietro il pulsante *Filtri* che dichiara quante scelte sono attive, con la finestra letta sempre a schermo e le spiegazioni in *Come leggo questi numeri*. I filtri restringono sia i totali dei negozi sia i prodotti confrontati.
+
+*Fatto quando*: con lo stesso prodotto comprato in due negozi, *Negozi* mostra per ciascuno quanto si è speso, il prodotto compare fra quelli in comune con il divario al pezzo, e l'indice di ogni negozio dice quanto costa in più rispetto al più economico e su quanti prodotti è stato calcolato; un prodotto comprato in un negozio solo non entra nel confronto, e un negozio senza prodotti in comune non ha indice.
 
 ## 6. Modello dati minimo
 

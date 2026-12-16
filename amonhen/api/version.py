@@ -90,5 +90,7 @@ from __future__ import annotations
 # wrong, which leaves the printed sigla and the lines where they are. 56 is the
 # deletion of a receipt (desiderata 5.19): `DELETE /api/receipts/{id}`, which takes
 # the lines and the discounts out of the ledger and leaves the photo and the
-# movement where they are.
-API_VERSION = 56
+# movement where they are. 57 is the shops side of the receipts (desiderata 5.22):
+# `GET /api/receipt-stores`, which splits the money by shop and compares a product's
+# unit price only across the shops that actually sold it, with the index of each shop.
+API_VERSION = 57

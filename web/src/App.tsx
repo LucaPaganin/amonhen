@@ -23,6 +23,7 @@ import { PlanScreen } from "./screens/Plan";
 import { PortfolioScreen } from "./screens/Portfolio";
 import { DocumentsScreen } from "./screens/Documents";
 import { ReceiptItemsScreen } from "./screens/ReceiptItems";
+import { StoresScreen } from "./screens/Stores";
 import { ServicesScreen } from "./screens/Services";
 import { StatisticsScreen } from "./screens/Statistics";
 import { SetupScreen, setupStartStep } from "./screens/Setup";
@@ -38,7 +39,7 @@ import { useSetup } from "./useSetup";
  * while the Python process can still be running older code, and a missing key
  * used to take the whole screen down with it.
  */
-const REQUIRED_API_VERSION = 56;
+const REQUIRED_API_VERSION = 57;
 
 export default function App() {
   // `?setup=1` is where the bank sends the browser back after a login, and the
@@ -292,6 +293,7 @@ export default function App() {
         {tab === "services" ? <ServicesScreen refreshToken={syncedAt} /> : null}
         {tab === "documents" ? <DocumentsScreen refreshToken={syncedAt} /> : null}
         {tab === "receipt-items" ? <ReceiptItemsScreen refreshToken={syncedAt} /> : null}
+        {tab === "stores" ? <StoresScreen refreshToken={syncedAt} /> : null}
         {tab === "categories" ? (
           <CategoryRulesScreen
             rules={rules}

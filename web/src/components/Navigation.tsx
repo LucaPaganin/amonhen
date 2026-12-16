@@ -18,6 +18,7 @@ export type TabId =
   | "services"
   | "documents"
   | "receipt-items"
+  | "stores"
   | "offline"
   | "setup"
   | "guide";
@@ -147,6 +148,14 @@ const SECTIONS: Section[] = [
     hint: "Cosa dicono gli scontrini: quanto costa un prodotto e se il prezzo sale",
     inBar: false,
     Icon: ReceiptItemsIcon,
+  },
+  {
+    id: "stores",
+    label: "Negozi",
+    short: "Negozi",
+    hint: "Dove conviene comprare: i negozi e i prodotti comprati in più di uno",
+    inBar: false,
+    Icon: StoresIcon,
   },
   {
     id: "offline",
@@ -298,6 +307,27 @@ function PlanIcon() {
     >
       <path d="M5 21V4" />
       <path d="M5 4h12l-2.5 4L17 12H5" />
+    </svg>
+  );
+}
+
+/** Una tenda da negozio: due negozi che si guardano in faccia. */
+function StoresIcon() {
+  return (
+    <svg
+      className="navicon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 9l1.5-4h13L20 9" />
+      <path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9" />
+      <path d="M5 9v11h14V9" />
+      <path d="M10 20v-6h4v6" />
     </svg>
   );
 }

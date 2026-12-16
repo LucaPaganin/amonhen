@@ -574,6 +574,59 @@ export interface ReceiptItemsPage {
   items: ReceiptItemRow[];
 }
 
+/** One shop: what its receipts add up to, and how it compares on the products in common. */
+export interface ShopRow {
+  store: string;
+  spent: string;
+  saved: string;
+  pieces: string;
+  receipts: number;
+  lines: number;
+  products: number;
+  unmapped_lines_spent: string;
+  /** 100 is the cheapest on every product in common; null when there is none. */
+  index: string | null;
+  index_products: number;
+}
+
+/** One shop's price for a product, and whether it is the cheapest of them. */
+export interface ShopPrice {
+  store: string;
+  unit_price: string;
+  pieces: string;
+  spent: string;
+  cheapest: boolean;
+}
+
+/** A product bought in at least two shops: the only case where a comparison exists. */
+export interface ProductComparison {
+  product_id: number;
+  product: string | null;
+  category: string | null;
+  gap: string;
+  gap_percent: string | null;
+  shops: ShopPrice[];
+}
+
+export interface ReceiptStoresPage {
+  period: { months: number; from: string; to: string; text: string };
+  summary: {
+    spent: string;
+    saved: string;
+    pieces: string;
+    receipts: number;
+    shops: number;
+    products: number;
+    compared: number;
+    unmapped_lines_spent: string;
+  };
+  total: number;
+  limit: number;
+  offset: number;
+  stores: ShopRow[];
+  items: ProductComparison[];
+}
+
 /** One line of a receipt, as the paper printed it (desiderata 5.19). */
 export interface ReceiptLine {
   line: number;

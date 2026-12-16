@@ -33,6 +33,7 @@ from amonhen.core.receipts import (
 from amonhen.ledger import Ledger
 from amonhen.ledger.receipts import DuplicateReceipt, RecordedReceipt
 from amonhen.services import receipt_items as items_service
+from amonhen.services import shop_compare as shops_service
 from amonhen.models import (
     ReceiptDiscount,
     ReceiptDraft,
@@ -149,6 +150,25 @@ def build(ctx: AppContext) -> APIRouter:
         """
         with ledger_scope() as ledger:
             return items_service.overview(
+                ledger, ctx.clock.today(), months=months, query=q, category=category,
+                limit=limit, offset=offset,
+            )
+
+    @router.get("/api/receipt-stores")
+    def receipt_stores(
+        months: int = Query(12, ge=0, le=120),
+        q: str = "",
+        category: str = "",
+        limit: int = Query(20, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+    ) -> dict:
+        """Dove conviene comprare: i negozi del periodo e i prodotti comprati in più d'uno.
+
+        I soldi spesi in un negozio sono quelli dei suoi scontrini; il confronto fra due
+        negozi si fa solo su un prodotto comprato in entrambi, al prezzo al pezzo.
+        """
+        with ledger_scope() as ledger:
+            return shops_service.compare(
                 ledger, ctx.clock.today(), months=months, query=q, category=category,
                 limit=limit, offset=offset,
             )
