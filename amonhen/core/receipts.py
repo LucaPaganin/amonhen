@@ -130,3 +130,41 @@ def validation_problem(subtotal: Decimal, items) -> str | None:
         f"righe e sconti sommano {money(lines_total(items))} euro e lo scontrino dice "
         f"{money(subtotal)} euro: differenza {money(difference)} euro"
     )
+
+
+def card_amount(total: Decimal, meal_vouchers: Decimal | None) -> Decimal:
+    """Quanto ha pagato la carta: il totale meno i buoni pasto.
+
+    Il buono pasto è denaro che non passa dalla banca, quindi il movimento che lo
+    scontrino cerca è il resto. Quando i buoni coprono tutto il resto è zero e non
+    c'è niente da cercare: un movimento da zero euro non esiste.
+    """
+    if meal_vouchers is None:
+        return total
+    return total - meal_vouchers
+
+
+def voucher_problem(
+    total: Decimal, meal_vouchers: Decimal | None, count: int | None
+) -> str | None:
+    """Perché i buoni pasto dichiarati non stanno in piedi, o None quando stanno.
+
+    Un buono pasto non è uno sconto: il totale pagato resta quello del foglio e
+    `saved` resta la somma degli sconti stampati. Quello che i buoni cambiano è
+    chi ha pagato — la carta per il resto — e questo controllo sta all'ingresso
+    perché un importo più grande del conto renderebbe negativo il resto.
+    """
+    if meal_vouchers is None:
+        if count is not None:
+            return "il numero dei buoni pasto senza il loro importo non si legge"
+        return None
+    if meal_vouchers < 0:
+        return f"i buoni pasto si scrivono positivi: {money(meal_vouchers)} euro"
+    if meal_vouchers > total:
+        return (
+            f"i buoni pasto ({money(meal_vouchers)} euro) superano il totale dello scontrino "
+            f"({money(total)} euro)"
+        )
+    if count is not None and count <= 0:
+        return f"un numero di buoni pasto di {count} non paga {money(meal_vouchers)} euro"
+    return None

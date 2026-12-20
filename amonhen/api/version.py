@@ -96,4 +96,8 @@ from __future__ import annotations
 # 58 is the payees (desiderata 5.23): `GET /api/payees` and its card, `PATCH` for the
 # label or the kind, `POST /api/payees/merge` for two signs that are one shop; a
 # receipt answers with its `payee`, and Negozi groups by that instead of the printed name.
-API_VERSION = 58
+# 59 is the meal vouchers on a receipt (desiderata 5.19): `POST /api/receipts` accepts
+# `meal_vouchers` and `meal_voucher_count`, a receipt answers with `meal_vouchers`,
+# `meal_voucher_count` and `card_amount`, `match` gained the status `vouchers` (paid in
+# vouchers only) and a paperwork row carries `vouchers_only`.
+API_VERSION = 59

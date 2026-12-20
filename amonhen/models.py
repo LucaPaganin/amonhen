@@ -118,3 +118,8 @@ class ReceiptDraft:
     items: tuple[ReceiptItem, ...]
     total: Decimal | None = None
     purchased_at: str | None = None
+    # Quanto del totale è stato pagato con buoni pasto, e quanti buoni erano: il
+    # movimento della carta è il resto, e quando i buoni coprono tutto non c'è
+    # niente da cercare in banca.
+    meal_vouchers: Decimal | None = None
+    meal_voucher_count: int | None = None

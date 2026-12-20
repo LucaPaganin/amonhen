@@ -1,6 +1,6 @@
 # Desiderata — AmonHen, sistema di monitoring finanziario personale
 
-Versione 1.72 — dicembre 2026
+Versione 1.73 — dicembre 2026
 
 *1.28 · la coda chiede anche gli accrediti: dall'agosto 2026 un accredito senza categoria sta in
 *Accrediti da chiarire*, e si dichiara entrata, rimborso o contributo.
@@ -179,6 +179,10 @@ che segue ogni scrittura di movimenti riprova il collegamento degli scontrini ri
 la stessa regola del candidato unico. Non serve più reimportare lo scontrino quando la carta si
 sincronizza il giorno dopo; un movimento che è l'unico candidato di due scontrini non si collega a nessuno
 dei due, perché quale ha pagato lo dice una persona.
+1.73 · i buoni pasto sullo scontrino (sezione 5.19): l'import dichiara quanto è stato pagato con i buoni
+e quanti erano, e il movimento che lo scontrino cerca è il resto — quello che la carta ha davvero pagato.
+Se i buoni coprono tutto il totale non c'è nessun movimento da cercare e lo scontrino lo dice con uno
+stato suo, invece di restare in attesa di un pagamento che non esiste.
 
 La storia completa è in `docs/storia-desiderata.md`.
 
@@ -583,6 +587,8 @@ La spesa di tutti i giorni arriva dal supermercato come scontrino, e lo scontrin
 
 **Il movimento che l'ha pagata si collega solo quando è uno solo.** Il confronto è l'importo al centesimo e la data dello scontrino, da due giorni prima a due giorni dopo; contano solo i soldi usciti, una gamba di un giroconto non è una spesa, e un movimento che uno scontrino ha già preso non è candidato una seconda volta. Con due candidati non si sceglie: lo scontrino si scrive senza movimento e la risposta porta i candidati a una persona. Nessun candidato non è un errore — un conto non sincronizzato non ha il movimento — e la risposta lo dice con la finestra in chiaro.
 
+**I buoni pasto non sono uno sconto: sono un'altra parte che paga.** Lo scontrino della spesa si paga spesso in parte con buoni pasto elettronici (`B.PASTO ELETTRONICI 70,00`) e per il resto con la carta (0,41 €): il totale è 70,41, il movimento in banca è −0,41, e un confronto che guarda il totale non trova niente. L'import dichiara la parte pagata con i buoni — l'importo stampato sulla riga del buono — e quanti buoni erano quando lo sa; il movimento che lo scontrino cerca è il **resto**, cioè il totale meno i buoni, ed è l'unica cifra che la banca ha visto. Quando i buoni coprono tutto il totale il resto è zero e non c'è nessun movimento da aspettare: lo scontrino lo dice con uno stato suo, `vouchers`, invece di restare per sempre «senza movimento». Il totale pagato e il risparmio restano quelli del foglio: i buoni cambiano chi ha pagato, non quanto è costato.
+
 **Il collegamento si riprova a ogni sincronizzazione.** Lo scontrino della spesa si importa la sera stessa, il movimento della carta arriva in banca il giorno dopo: uno scontrino scritto senza pagamento non resta così per sempre e non si reimporta. La passata che segue ogni scrittura di movimenti riprova il collegamento di tutti gli scontrini rimasti senza, con la stessa regola — un solo candidato nella finestra, niente giri conti, niente movimenti già presi — e il movimento che il sync porta a casa si collega da sé. Un movimento che è l'unico candidato di due scontrini non si collega a nessuno dei due: quale dei due ha pagato, la finestra non lo dice, e la scelta resta di una persona.
 
 **Nessun doppione.** Lo stesso negozio, lo stesso momento (ora compresa) e lo stesso subtotale sono lo scontrino già importato: la risposta è un conflitto con l'id che c'è già e non si scrive niente. Lo stesso negozio con un altro momento è un altro scontrino, perché un supermercato ne emette due nello stesso giorno.
@@ -591,7 +597,7 @@ La spesa di tutti i giorni arriva dal supermercato come scontrino, e lo scontrin
 
 **Uno scontrino si può togliere, e toglie solo le righe.** Non tutti gli scontrini sono spesa da inseguire: quello di un mobile o di un trapano ha cinquanta righe che nessun alias mapperà mai, e nella spesa per prodotto (sezione 5.20) restano sotto «Senza prodotto» a far sembrare lavoro di alias quello che è solo un negozio che non c'entra (visto il 06/12/2026 con IKEA, 27 righe, e Brico Center, 22). Da *Documenti*, aprendo le righe di uno scontrino, *Elimina questo scontrino* lo toglie dal ledger con le sue righe e gli sconti stampati sotto. Restano dove sono la foto in Paperless e il movimento nel ledger: il denaro è uscito lo stesso, e cancellare la carta non cancella la spesa. La riga però esce anche da *Documenti*, perché quella lista prende gli scontrini dal ledger e non da Paperless: il documento si ritrova cercandolo in Paperless, e il movimento resta nel ledger senza collegamento. Senza la riga, la chiave del doppione è libera: lo stesso scontrino si può reimportare se la lettura era sbagliata, che è il caso opposto e ha lo stesso comando.
 
-*Fatto quando*: la foto di uno scontrino Coop diventa un documento in Paperless e uno scontrino in AmonHen con tutte le righe; uno scontrino con una riga letta male è rifiutato con la differenza in euro e non lascia niente scritto; lo stesso scontrino importato due volte risponde con il conflitto e non raddoppia niente; e il movimento della carta risulta collegato quando è uno solo, con i candidati riportati quando sono due.
+*Fatto quando*: la foto di uno scontrino Coop diventa un documento in Paperless e uno scontrino in AmonHen con tutte le righe; uno scontrino con una riga letta male è rifiutato con la differenza in euro e non lascia niente scritto; lo stesso scontrino importato due volte risponde con il conflitto e non raddoppia niente; il movimento della carta risulta collegato quando è uno solo, con i candidati riportati quando sono due; e uno scontrino pagato in parte con buoni pasto si collega al movimento del resto.
 
 ### 5.20 La spesa per prodotto *(costruita)*
 

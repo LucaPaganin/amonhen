@@ -370,3 +370,85 @@ def test_the_same_receipt_can_be_imported_again_after_deleting_it(api):
 
 def test_deleting_a_receipt_that_does_not_exist_is_a_404(api):
     assert api.delete("/api/receipts/9999").status_code == 404
+
+
+# -- i buoni pasto -----------------------------------------------------------------
+
+
+def voucher_body(**over) -> dict:
+    """Uno scontrino di 23,00 pagato in parte con buoni pasto: la carta mette il resto."""
+    receipt = small_body(meal_vouchers=20.00, meal_voucher_count=2)
+    receipt.update(over)
+    return receipt
+
+
+def test_the_card_movement_of_a_mixed_payment_is_the_remainder(api):
+    """Il totale è 23,00, i buoni 20,00: in banca si vede −3,00, ed è quello che si collega."""
+    spend(api.db_path, day="2026-11-20", amount="-3.00", description="LIDL")
+    payload = api.post("/api/receipts", json=voucher_body()).json()
+
+    assert payload["match"]["status"] == "linked"
+    assert payload["movement"]["amount"] == "-3.00"
+    assert payload["meal_vouchers"] == "20.00"
+    assert payload["meal_voucher_count"] == 2
+    assert payload["card_amount"] == "3.00"
+    # I buoni non sono uno sconto: totale e risparmio restano quelli del foglio.
+    assert payload["total"] == "23.00"
+    assert payload["saved"] == "0.00"
+
+
+def test_the_full_total_is_not_a_candidate_when_vouchers_paid_part_of_it(api):
+    """Il movimento da 23,00 non è quello che ha pagato: la carta ne ha messi 3,00."""
+    spend(api.db_path, day="2026-11-20", amount="-23.00", description="LIDL")
+    payload = api.post("/api/receipts", json=voucher_body()).json()
+
+    assert payload["match"]["status"] == "none"
+    assert payload["movement"] is None
+    assert "buoni pasto" in payload["match"]["text"]
+
+
+def test_a_receipt_paid_only_in_vouchers_has_no_movement_to_look_for(api):
+    """Resto zero: un movimento da zero euro non esiste, e lo scontrino lo dice."""
+    payload = api.post(
+        "/api/receipts", json=voucher_body(meal_vouchers=23.00, meal_voucher_count=3)
+    ).json()
+
+    assert payload["match"]["status"] == "vouchers"
+    assert payload["movement"] is None
+    assert payload["card_amount"] == "0.00"
+    assert "buoni pasto" in payload["match"]["text"]
+
+
+def test_vouchers_bigger_than_the_total_are_refused(api):
+    answer = api.post("/api/receipts", json=voucher_body(meal_vouchers=24.00))
+    assert answer.status_code == 422
+    assert "superano" in answer.json()["detail"]
+    assert api.get("/api/receipts/1").status_code == 404
+
+
+def test_a_number_of_vouchers_without_the_amount_is_refused(api):
+    answer = api.post("/api/receipts", json=small_body(meal_voucher_count=2))
+    assert answer.status_code == 422
+    assert "buoni pasto" in answer.json()["detail"]
+
+
+def test_the_sync_links_the_remainder_when_the_card_movement_arrives(api):
+    """Lo scontrino misto aspetta il resto, non il totale: il sync lo trova dopo."""
+    recorded = api.post("/api/receipts", json=voucher_body()).json()
+    assert recorded["match"]["status"] == "none"
+
+    spend(api.db_path, day="2026-11-21", amount="-3.00", description="LIDL")
+    settled = settle(api)
+
+    assert settled.receipts == 1
+    read = api.get(f"/api/receipts/{recorded['id']}").json()
+    assert read["match"]["status"] == "linked"
+    assert read["movement"]["amount"] == "-3.00"
+
+
+def test_a_receipt_paid_only_in_vouchers_is_not_retried_by_the_sync(api):
+    """Nessun movimento da cercare: la passata del sync non lo tocca e non lo conta."""
+    api.post("/api/receipts", json=voucher_body(meal_vouchers=23.00, meal_voucher_count=3))
+    spend(api.db_path, day="2026-11-21", amount="-3.00", description="LIDL")
+
+    assert settle(api).receipts == 0

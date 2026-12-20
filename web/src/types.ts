@@ -461,6 +461,10 @@ export interface PaperworkRow {
   /** Who issued it: Paperless's correspondent, or the shop of a receipt. */
   issuer: string | null;
   amount: string | null;
+  /** Only on a receipt paid in meal vouchers only: the card saw nothing. */
+  vouchers_only?: boolean;
+  /** Only on a receipt: what of the total was paid with meal vouchers, if any. */
+  meal_vouchers?: string | null;
   paperless_id: number | null;
   /** Only on a receipt: what `/api/receipts/{id}` answers with its lines. */
   receipt_id: number | null;
@@ -696,6 +700,11 @@ export interface ReceiptDetail {
   datetime: string | null;
   subtotal: string;
   total: string | null;
+  /** Pagato con buoni pasto: la parte che la banca non ha visto, e quanti buoni. */
+  meal_vouchers: string | null;
+  meal_voucher_count: number | null;
+  /** Quanto ha pagato la carta: il totale meno i buoni pasto. */
+  card_amount: string;
   /** What the discounts took off, positive. */
   saved: string;
   paperless_document_id: number | null;

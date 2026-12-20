@@ -440,6 +440,11 @@ CREATE TABLE IF NOT EXISTS receipt (
     purchased_at TEXT,
     subtotal TEXT NOT NULL,
     total TEXT,
+    -- Quanto del totale è stato pagato con buoni pasto, e quanti buoni erano: il
+    -- movimento della carta è il resto, e se i buoni coprono tutto non c'è niente
+    -- da cercare in banca.
+    meal_vouchers TEXT,
+    meal_voucher_count INTEGER,
     -- The movement that paid it: written when the amount and the day left one
     -- candidate. No receipt claims a movement another one already has.
     transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
@@ -604,6 +609,10 @@ _ADDED_COLUMNS = (
     # sull'insegna. La stringa resta dov'è — è quello che il foglio diceva — e
     # rinominare l'esercente non la riscrive.
     ("receipt", "payee_id", "INTEGER REFERENCES payee(id) ON DELETE SET NULL"),
+    # Il pagamento misto dello scontrino: i buoni pasto non passano dalla banca,
+    # quindi il movimento che lo paga è il totale meno questa cifra.
+    ("receipt", "meal_vouchers", "TEXT"),
+    ("receipt", "meal_voucher_count", "INTEGER"),
 )
 
 

@@ -14,8 +14,14 @@ from __future__ import annotations
 import datetime as dt
 import sqlite3
 from dataclasses import dataclass
+from decimal import Decimal
 
-from amonhen.core.receipts import MATCH_AFTER_DAYS, MATCH_BEFORE_DAYS, receipt_day
+from amonhen.core.receipts import (
+    MATCH_AFTER_DAYS,
+    MATCH_BEFORE_DAYS,
+    card_amount,
+    receipt_day,
+)
 from amonhen.db import deferred_commits
 from amonhen.ledger.definitions import RECEIPT_DAY_SQL
 from amonhen.models import ReceiptDraft, format_decimal
@@ -37,7 +43,8 @@ class RecordedReceipt:
     id: int
     match: str
     """`linked` (one movement, written), `ambiguous` (several, none written),
-    `none` (nothing with that amount in the window) or `undated` (no date to look around)."""
+    `none` (nothing with that amount in the window), `undated` (no date to look
+    around) or `vouchers` (paid in meal vouchers only: no movement to look for)."""
 
     transaction: sqlite3.Row | None = None
     candidates: tuple[sqlite3.Row, ...] = ()
@@ -310,7 +317,14 @@ class ReceiptsMixin:
                 draft, paperless_document_id=paperless_document_id, created_at=created_at
             )
             day = receipt_day(draft.purchased_at)
-            paid = abs(draft.total if draft.total is not None else draft.subtotal)
+            paid = card_amount(
+                abs(draft.total if draft.total is not None else draft.subtotal),
+                draft.meal_vouchers,
+            )
+            if paid == 0:
+                # Pagato tutto con i buoni: la banca non ha visto niente, e un
+                # movimento da zero euro non esiste.
+                return RecordedReceipt(id=receipt_id, match="vouchers")
             if day is None:
                 return RecordedReceipt(id=receipt_id, match="undated")
             candidates = self.receipt_payment_candidates(day=day, total=paid)
@@ -339,7 +353,7 @@ class ReceiptsMixin:
         the window alone cannot tell.
         """
         open_rows = self.conn.execute(
-            """SELECT id, purchased_at, subtotal, total FROM receipt
+            """SELECT id, purchased_at, subtotal, total, meal_vouchers FROM receipt
                WHERE transaction_id IS NULL AND purchased_at IS NOT NULL
                ORDER BY id"""
         ).fetchall()
@@ -350,6 +364,11 @@ class ReceiptsMixin:
             if day is None:
                 continue
             paid = row["total"] if row["total"] is not None else row["subtotal"]
+            vouchers = Decimal(row["meal_vouchers"]) if row["meal_vouchers"] else None
+            paid = card_amount(abs(Decimal(paid)), vouchers)
+            if paid == 0:
+                # Pagato tutto in buoni pasto: non c'è nessun movimento da cercare.
+                continue
             candidates = self.receipt_payment_candidates(day=day, total=paid)
             if len(candidates) != 1:
                 continue
@@ -391,7 +410,7 @@ class ReceiptsMixin:
         ).fetchone()[0]
         rows = self.conn.execute(
             f"""SELECT r.id, r.store_name, r.purchased_at, r.subtotal, r.total,
-                       r.paperless_document_id, r.transaction_id,
+                       r.meal_vouchers, r.paperless_document_id, r.transaction_id,
                        COALESCE(py.name, r.store_name) AS issuer_name,
                        t.date AS movement_date, t.amount AS movement_amount,
                        t.description AS movement_description
@@ -443,6 +462,7 @@ class ReceiptsMixin:
         return self.conn.execute(
             """SELECT r.id, r.store_name, r.store_address, r.store_vat, r.purchased_at,
                       r.subtotal, r.total, r.transaction_id, r.paperless_document_id,
+                      r.meal_vouchers, r.meal_voucher_count,
                       r.created_at, r.payee_id, py.name AS payee_name, py.kind AS payee_kind,
                       t.date AS movement_date, t.amount AS movement_amount,
                       t.description AS movement_description, a.name AS movement_account
@@ -521,8 +541,9 @@ class ReceiptsMixin:
         created = self.conn.execute(
             """INSERT INTO receipt
                    (store_name, store_address, store_vat, purchased_at, subtotal, total,
-                    paperless_document_id, payee_id, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    meal_vouchers, meal_voucher_count, paperless_document_id, payee_id,
+                    created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 draft.store.name.strip(),
                 (draft.store.address or "").strip() or None,
@@ -530,6 +551,8 @@ class ReceiptsMixin:
                 draft.purchased_at,
                 format_decimal(draft.subtotal),
                 format_decimal(draft.total) if draft.total is not None else None,
+                format_decimal(draft.meal_vouchers) if draft.meal_vouchers else None,
+                draft.meal_voucher_count,
                 paperless_document_id,
                 self.payee_for_store(draft.store.name, created_at=created_at),
                 created_at,

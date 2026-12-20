@@ -26,9 +26,12 @@ from amonhen.api.schemas import (
 from amonhen.core.receipts import (
     MATCH_AFTER_DAYS,
     MATCH_BEFORE_DAYS,
+    card_amount,
     euro,
+    money,
     receipt_day,
     validation_problem,
+    voucher_problem,
 )
 from amonhen.ledger import Ledger
 from amonhen.ledger.receipts import DuplicateReceipt, RecordedReceipt
@@ -116,6 +119,9 @@ def build(ctx: AppContext) -> APIRouter:
         """
         draft = _draft(body)
         problem = validation_problem(draft.subtotal, draft.items)
+        if problem is None:
+            paid = draft.total if draft.total is not None else draft.subtotal
+            problem = voucher_problem(paid, draft.meal_vouchers, draft.meal_voucher_count)
         if problem is not None:
             raise HTTPException(status_code=422, detail=problem)
         created_at = ctx.clock.now().isoformat(timespec="seconds")
@@ -294,6 +300,10 @@ def _payload(ledger: Ledger, receipt_id: int) -> dict:
         "datetime": row["purchased_at"],
         "subtotal": row["subtotal"],
         "total": row["total"],
+        # Il pagamento misto: i buoni pasto e il resto che la carta ha davvero pagato.
+        "meal_vouchers": row["meal_vouchers"],
+        "meal_voucher_count": row["meal_voucher_count"],
+        "card_amount": format_decimal(_paid_by_card(row)),
         # What the discounts took off, positive: the saving a person reads.
         "saved": format_decimal(-saved),
         "paperless_document_id": row["paperless_document_id"],
@@ -338,11 +348,23 @@ def _match(ledger: Ledger, row) -> dict:
     person looking now is which movements the ledger would offer today.
     """
     window = f"da {MATCH_BEFORE_DAYS} giorni prima a {MATCH_AFTER_DAYS} giorni dopo"
+    vouchers = _vouchers(row)
+    paid = _paid_by_card(row)
+    note = f" (al netto di {money(vouchers)} euro di buoni pasto)" if vouchers is not None else ""
     if row["transaction_id"] is not None:
         day = row["movement_date"] or ""
         return {
             "status": "linked",
-            "text": f"collegato al movimento del {_italian_day(day)}",
+            "text": f"collegato al movimento del {_italian_day(day)}{note}",
+            "candidates": [],
+        }
+    if paid == 0:
+        return {
+            "status": "vouchers",
+            "text": (
+                f"pagato interamente con {money(vouchers or Decimal('0.00'))} euro di buoni pasto: "
+                "nessun movimento da collegare"
+            ),
             "candidates": [],
         }
     day = receipt_day(row["purchased_at"])
@@ -352,7 +374,6 @@ def _match(ledger: Ledger, row) -> dict:
             "text": "la data dello scontrino non è stata letta: nessun movimento cercato",
             "candidates": [],
         }
-    total = abs(Decimal(row["total"] or row["subtotal"]))
     candidates = [
         {
             "id": candidate["id"],
@@ -361,13 +382,13 @@ def _match(ledger: Ledger, row) -> dict:
             "description": candidate["description"],
             "account": candidate["account"],
         }
-        for candidate in ledger.receipt_payment_candidates(day=day, total=total)
+        for candidate in ledger.receipt_payment_candidates(day=day, total=paid)
     ]
     if len(candidates) > 1:
         return {
             "status": "ambiguous",
             "text": (
-                f"{len(candidates)} movimenti con questo importo {window}: "
+                f"{len(candidates)} movimenti da {money(paid)} euro{note} {window}: "
                 "la scelta è di una persona"
             ),
             "candidates": candidates,
@@ -376,16 +397,28 @@ def _match(ledger: Ledger, row) -> dict:
         return {
             "status": "candidate",
             "text": (
-                f"un solo movimento con questo importo {window}, non collegato: "
+                f"un solo movimento da {money(paid)} euro{note} {window}, non collegato: "
                 "arrivato dopo lo scontrino"
             ),
             "candidates": candidates,
         }
     return {
         "status": "none",
-        "text": f"nessun movimento con questo importo {window}",
+        "text": f"nessun movimento da {money(paid)} euro{note} {window}",
         "candidates": [],
     }
+
+
+def _vouchers(row) -> Decimal | None:
+    """La parte pagata in buoni pasto, o None quando lo scontrino non ne parla."""
+    value = row["meal_vouchers"]
+    return Decimal(value) if value else None
+
+
+def _paid_by_card(row) -> Decimal:
+    """Quanto ha pagato la carta: il totale meno i buoni pasto."""
+    total = abs(Decimal(row["total"] or row["subtotal"]))
+    return card_amount(total, _vouchers(row))
 
 
 def _draft(body: ReceiptRequest) -> ReceiptDraft:
@@ -435,6 +468,10 @@ def _draft(body: ReceiptRequest) -> ReceiptDraft:
     subtotal = euro(body.subtotal, "subtotale")
     if subtotal is None:
         raise ValueError("lo scontrino vuole il subtotale")
+    vouchers = euro(body.meal_vouchers, "buoni pasto")
+    if vouchers is not None and vouchers == 0:
+        # Zero buoni è nessun buono: non serve scriverlo.
+        vouchers = None
     return ReceiptDraft(
         store=ReceiptStore(
             name=name,
@@ -445,6 +482,8 @@ def _draft(body: ReceiptRequest) -> ReceiptDraft:
         total=euro(body.total, "totale"),
         purchased_at=purchased_at,
         items=tuple(items),
+        meal_vouchers=vouchers,
+        meal_voucher_count=body.meal_voucher_count,
     )
 
 

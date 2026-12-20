@@ -445,6 +445,10 @@ class ReceiptRequest(BaseModel):
     datetime: str | None = None
     subtotal: float
     total: float | None = None
+    # Pagamento misto: la parte pagata con buoni pasto (e quanti buoni erano, se
+    # si sa). Il movimento della carta è `total` meno questo importo.
+    meal_vouchers: float | None = None
+    meal_voucher_count: int | None = None
     paperless_document_id: int | None = None
     items: list[ReceiptItemBody]
 

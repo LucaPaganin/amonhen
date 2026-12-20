@@ -91,12 +91,17 @@ def _receipt_row(row) -> dict:
     """A receipt as the unified list shows it: the same shape as a Paperless document."""
     day = (row["purchased_at"] or "")[:10]
     store = row["issuer_name"]
+    total = row["total"] or row["subtotal"]
+    vouchers = row["meal_vouchers"]
     return {
         "kind": RECEIPT_KIND,
         "title": f"Scontrino {store}" + (f" {_italian_day(day)}" if day else ""),
         "date": day or None,
         "issuer": store,
-        "amount": row["total"] or row["subtotal"],
+        "amount": total,
+        # Pagato tutto in buoni pasto: non manca un movimento, la carta non c'entra.
+        "vouchers_only": bool(vouchers) and _cents(total) == _cents(vouchers),
+        "meal_vouchers": vouchers,
         "paperless_id": row["paperless_document_id"],
         "receipt_id": row["id"],
         "movements": (
@@ -110,6 +115,13 @@ def _receipt_row(row) -> dict:
             else []
         ),
     }
+
+
+def _cents(value) -> int | None:
+    """Un importo in centesimi interi: il confronto fra i buoni e il totale non si fa in virgola."""
+    if value is None or value == "":
+        return None
+    return int(round(float(str(value).replace(",", ".")) * 100))
 
 
 def _italian_day(day: str) -> str:

@@ -317,7 +317,11 @@ export function DocumentsScreen({ refreshToken }: { refreshToken: number }) {
                     </span>
                   </div>
                   <div className="account-row__balance">
-                    {row.movements.length === 0 ? (isReceipt ? "senza movimento" : "da collegare") : ""}
+                    {row.movements.length === 0
+                      ? (isReceipt
+                          ? (row.vouchers_only ? "pagato con buoni pasto" : "senza movimento")
+                          : "da collegare")
+                      : ""}
                   </div>
                   <div className="invoices__links">
                     {row.movements.map((movement) => (
@@ -432,6 +436,12 @@ function ReceiptLines({
         {receipt.store.address === null ? "" : ` · ${receipt.store.address}`}
         {receipt.datetime === null ? "" : ` · ${formatDateWithYear(receipt.datetime.slice(0, 10))}`}
         {" · "}subtotale {formatAmount(receipt.subtotal)}
+        {receipt.meal_vouchers === null || receipt.meal_vouchers === undefined
+          ? ""
+          : ` · buoni pasto ${formatAmount(receipt.meal_vouchers)}`}
+        {receipt.meal_voucher_count === null || receipt.meal_voucher_count === undefined
+          ? ""
+          : ` (${receipt.meal_voucher_count} buoni)`}
         {receipt.saved === "0.00" ? "" : ` · risparmio ${formatAmount(receipt.saved)}`}
       </p>
       <ul className="trash-list">
